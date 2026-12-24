@@ -1,166 +1,1379 @@
-"""Zero-build responsive HTML5/CSS3/Vanilla-JS assets for opl-eval-core (WeChat mobile & desktop ready).
+"""Zero-build HTML5/CSS3/Vanilla-JS templates for opl-eval-core.
 
-Guarantees:
-- Zero external CDN requests and inline SVG data-URI favicon (zero /favicon.ico 404s)
-- All shared assets served under /_core/static/* and all APIs scoped strictly under /<slug>/*
-- All browser localStorage keys strictly namespaced under eval:<slug>:*
-- Active foreground visibility timer for duration_ms quality control
+Design system:
+- 92% pure neutral porcelain/obsidian Light/Dark surfaces + precision sky-cobalt accent (#0369a1 / #38bdf8)
+- Dual-mode 56px frosted public portal topbar & 48px workbench topbar
+- Fail-open brand overlay support via BrandConfig (wordmark, icons, optional 9-dot app switcher, footer links)
+- Zero external CDN requests, zero inline event handlers, strict subpath isolation under /<slug>/*
 """
 
 from __future__ import annotations
 
 import html
 import json
-import os
 from typing import Any
+
+from opl_eval_core.branding import BUILTIN_ICON_PATHS, BrandConfig
 
 FAVICON_DATA_URI = (
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E"
-    "%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E"
+    "%3Crect width='32' height='32' rx='8' fill='%23171717'/%3E"
     "%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='%2338bdf8' stroke-width='3' "
     "fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
 )
 
+NINE_DOT_SVG = (
+    '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">'
+    '<circle cx="3.25" cy="3.25" r="1.35"/><circle cx="8" cy="3.25" r="1.35"/><circle cx="12.75" cy="3.25" r="1.35"/>'
+    '<circle cx="3.25" cy="8" r="1.35"/><circle cx="8" cy="8" r="1.35"/><circle cx="12.75" cy="8" r="1.35"/>'
+    '<circle cx="3.25" cy="12.75" r="1.35"/><circle cx="8" cy="12.75" r="1.35"/><circle cx="12.75" cy="12.75" r="1.35"/>'
+    "</svg>"
+)
+
+SUN_ICON_SVG = (
+    '<svg class="opl-theme-icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" '
+    'stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<circle cx="12" cy="12" r="4"/>'
+    '<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>'
+    "</svg>"
+)
+
+MOON_ICON_SVG = (
+    '<svg class="opl-theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" '
+    'stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'
+    "</svg>"
+)
+
+ARROW_RIGHT_SVG = (
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>'
+)
+
+DEFAULT_MARK_SVG = (
+    '<svg class="opl-brand-icon opl-brand-mark-svg" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">'
+    '<rect width="32" height="32" rx="8" fill="currentColor"/>'
+    '<path d="M9 16.5l4.5 4.5L23 11" stroke="var(--opl-accent-mark)" stroke-width="3" '
+    'fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+)
+
 CORE_CSS = """
 :root {
-  --bg: #f8fafc;
-  --surface: #ffffff;
-  --surface-alt: #f1f5f9;
-  --border: #e2e8f0;
-  --text: #0f172a;
-  --muted: #475569;
-  --accent: #0284c7;
-  --accent-hover: #0369a1;
-  --accent-soft: #e0f2fe;
-  --ok: #15803d;
-  --ok-soft: #dcfce7;
-  --warn: #b45309;
-  --danger: #b91c1c;
-  --radius: 12px;
-  --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  color-scheme: light dark;
+
+  /* Light baseline (Porcelain & Graphite + Precision Sky-700) */
+  --opl-bg-canvas-light: #ffffff;
+  --opl-bg-app-light: #fafafa;
+  --opl-bg-subtle-light: #f5f5f7;
+  --opl-bg-surface-light: #ffffff;
+  --opl-bg-inset-light: #f1f2f5;
+  --opl-bg-topbar-light: rgba(255, 255, 255, 0.86);
+
+  --opl-ink-primary-light: #171717;
+  --opl-ink-secondary-light: #404040;
+  --opl-ink-muted-light: #525866;
+
+  --opl-border-subtle-light: rgba(23, 23, 23, 0.06);
+  --opl-border-light: #e5e5e5;
+  --opl-border-strong-light: #d1d5db;
+
+  --opl-accent-light: #0369a1;
+  --opl-accent-fill-light: #0369a1;
+  --opl-accent-hover-light: #075985;
+  --opl-accent-soft-light: #f0f9ff;
+  --opl-accent-border-light: #bae6fd;
+  --opl-accent-mark-light: #38bdf8;
+
+  --opl-cta-bg-light: #171717;
+  --opl-cta-fg-light: #ffffff;
+  --opl-cta-hover-light: #2b2b30;
+
+  --opl-ok-light: #15803d;
+  --opl-ok-soft-light: #f0fdf4;
+  --opl-ok-border-light: #bbf7d0;
+  --opl-warn-light: #b45309;
+  --opl-warn-soft-light: #fffbeb;
+  --opl-warn-border-light: #fde68a;
+  --opl-danger-light: #b91c1c;
+  --opl-danger-soft-light: #fef2f2;
+  --opl-danger-border-light: #fecaca;
+
+  --opl-shadow-card-light: 0 1px 2px rgba(17, 17, 17, 0.04), 0 8px 24px -10px rgba(17, 17, 17, 0.06);
+  --opl-shadow-popover-light: 0 0 0 1px rgba(17, 17, 17, 0.08), 0 18px 42px -8px rgba(17, 17, 17, 0.16),
+    0 4px 12px -2px rgba(17, 17, 17, 0.06);
+
+  /* Dark baseline (Deep Obsidian + Luminous Sky-400) */
+  --opl-bg-canvas-dark: #0c0d10;
+  --opl-bg-app-dark: #0c0d10;
+  --opl-bg-subtle-dark: #13151b;
+  --opl-bg-surface-dark: #161921;
+  --opl-bg-inset-dark: #1e222d;
+  --opl-bg-topbar-dark: rgba(12, 13, 16, 0.84);
+
+  --opl-ink-primary-dark: #f3f4f6;
+  --opl-ink-secondary-dark: #b4bac8;
+  --opl-ink-muted-dark: #9ca3b5;
+
+  --opl-border-subtle-dark: rgba(255, 255, 255, 0.08);
+  --opl-border-dark: rgba(255, 255, 255, 0.14);
+  --opl-border-strong-dark: rgba(255, 255, 255, 0.24);
+
+  --opl-accent-dark: #38bdf8;
+  --opl-accent-fill-dark: #0284c7;
+  --opl-accent-hover-dark: #0369a1;
+  --opl-accent-soft-dark: rgba(56, 189, 248, 0.13);
+  --opl-accent-border-dark: rgba(56, 189, 248, 0.34);
+  --opl-accent-mark-dark: #0369a1;
+
+  --opl-cta-bg-dark: #f4f4f6;
+  --opl-cta-fg-dark: #0c0d10;
+  --opl-cta-hover-dark: #e2e5ec;
+
+  --opl-ok-dark: #22c55e;
+  --opl-ok-soft-dark: rgba(34, 197, 94, 0.14);
+  --opl-ok-border-dark: rgba(34, 197, 94, 0.32);
+  --opl-warn-dark: #f59e0b;
+  --opl-warn-soft-dark: rgba(245, 158, 11, 0.15);
+  --opl-warn-border-dark: rgba(245, 158, 11, 0.34);
+  --opl-danger-dark: #f87171;
+  --opl-danger-soft-dark: rgba(248, 113, 113, 0.15);
+  --opl-danger-border-dark: rgba(248, 113, 113, 0.34);
+
+  --opl-shadow-card-dark: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 28px -10px rgba(0, 0, 0, 0.45);
+  --opl-shadow-popover-dark: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 22px 48px -8px rgba(0, 0, 0, 0.68);
+
+  /* Active resolved tokens (default light) */
+  --opl-bg-canvas: var(--opl-bg-canvas-light);
+  --opl-bg-app: var(--opl-bg-app-light);
+  --opl-bg-subtle: var(--opl-bg-subtle-light);
+  --opl-bg-surface: var(--opl-bg-surface-light);
+  --opl-bg-inset: var(--opl-bg-inset-light);
+  --opl-bg-topbar: var(--opl-bg-topbar-light);
+
+  --opl-ink-primary: var(--opl-ink-primary-light);
+  --opl-ink-secondary: var(--opl-ink-secondary-light);
+  --opl-ink-muted: var(--opl-ink-muted-light);
+
+  --opl-border-subtle: var(--opl-border-subtle-light);
+  --opl-border: var(--opl-border-light);
+  --opl-border-strong: var(--opl-border-strong-light);
+
+  --opl-accent: var(--opl-accent-light);
+  --opl-accent-fill: var(--opl-accent-fill-light);
+  --opl-accent-hover: var(--opl-accent-hover-light);
+  --opl-accent-soft: var(--opl-accent-soft-light);
+  --opl-accent-border: var(--opl-accent-border-light);
+  --opl-accent-mark: var(--opl-accent-mark-light);
+
+  --opl-cta-bg: var(--opl-cta-bg-light);
+  --opl-cta-fg: var(--opl-cta-fg-light);
+  --opl-cta-hover: var(--opl-cta-hover-light);
+
+  --opl-ok: var(--opl-ok-light);
+  --opl-ok-soft: var(--opl-ok-soft-light);
+  --opl-ok-border: var(--opl-ok-border-light);
+  --opl-warn: var(--opl-warn-light);
+  --opl-warn-soft: var(--opl-warn-soft-light);
+  --opl-warn-border: var(--opl-warn-border-light);
+  --opl-danger: var(--opl-danger-light);
+  --opl-danger-soft: var(--opl-danger-soft-light);
+  --opl-danger-border: var(--opl-danger-border-light);
+
+  --opl-shadow-card: var(--opl-shadow-card-light);
+  --opl-shadow-popover: var(--opl-shadow-popover-light);
+
+  /* Typography, geometry & motion */
+  --opl-font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", Inter, "SF Pro Text",
+    "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  --opl-font-mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
+
+  --opl-r-sm: 8px;
+  --opl-r-md: 12px;
+  --opl-r-lg: 16px;
+  --opl-r-pill: 9999px;
+
+  --opl-topbar-public-h: 56px;
+  --opl-topbar-workbench-h: 48px;
+  --opl-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
-* { box-sizing: border-box; }
-html, body {
-  margin: 0;
-  padding: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
-  line-height: 1.6;
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) {
+    --opl-bg-canvas: var(--opl-bg-canvas-dark);
+    --opl-bg-app: var(--opl-bg-app-dark);
+    --opl-bg-subtle: var(--opl-bg-subtle-dark);
+    --opl-bg-surface: var(--opl-bg-surface-dark);
+    --opl-bg-inset: var(--opl-bg-inset-dark);
+    --opl-bg-topbar: var(--opl-bg-topbar-dark);
+    --opl-ink-primary: var(--opl-ink-primary-dark);
+    --opl-ink-secondary: var(--opl-ink-secondary-dark);
+    --opl-ink-muted: var(--opl-ink-muted-dark);
+    --opl-border-subtle: var(--opl-border-subtle-dark);
+    --opl-border: var(--opl-border-dark);
+    --opl-border-strong: var(--opl-border-strong-dark);
+    --opl-accent: var(--opl-accent-dark);
+    --opl-accent-fill: var(--opl-accent-fill-dark);
+    --opl-accent-hover: var(--opl-accent-hover-dark);
+    --opl-accent-soft: var(--opl-accent-soft-dark);
+    --opl-accent-border: var(--opl-accent-border-dark);
+    --opl-accent-mark: var(--opl-accent-mark-dark);
+    --opl-cta-bg: var(--opl-cta-bg-dark);
+    --opl-cta-fg: var(--opl-cta-fg-dark);
+    --opl-cta-hover: var(--opl-cta-hover-dark);
+    --opl-ok: var(--opl-ok-dark);
+    --opl-ok-soft: var(--opl-ok-soft-dark);
+    --opl-ok-border: var(--opl-ok-border-dark);
+    --opl-warn: var(--opl-warn-dark);
+    --opl-warn-soft: var(--opl-warn-soft-dark);
+    --opl-warn-border: var(--opl-warn-border-dark);
+    --opl-danger: var(--opl-danger-dark);
+    --opl-danger-soft: var(--opl-danger-soft-dark);
+    --opl-danger-border: var(--opl-danger-border-dark);
+    --opl-shadow-card: var(--opl-shadow-card-dark);
+    --opl-shadow-popover: var(--opl-shadow-popover-dark);
+  }
+}
+
+html[data-theme="dark"],
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+  --opl-bg-canvas: var(--opl-bg-canvas-dark);
+  --opl-bg-app: var(--opl-bg-app-dark);
+  --opl-bg-subtle: var(--opl-bg-subtle-dark);
+  --opl-bg-surface: var(--opl-bg-surface-dark);
+  --opl-bg-inset: var(--opl-bg-inset-dark);
+  --opl-bg-topbar: var(--opl-bg-topbar-dark);
+  --opl-ink-primary: var(--opl-ink-primary-dark);
+  --opl-ink-secondary: var(--opl-ink-secondary-dark);
+  --opl-ink-muted: var(--opl-ink-muted-dark);
+  --opl-border-subtle: var(--opl-border-subtle-dark);
+  --opl-border: var(--opl-border-dark);
+  --opl-border-strong: var(--opl-border-strong-dark);
+  --opl-accent: var(--opl-accent-dark);
+  --opl-accent-fill: var(--opl-accent-fill-dark);
+  --opl-accent-hover: var(--opl-accent-hover-dark);
+  --opl-accent-soft: var(--opl-accent-soft-dark);
+  --opl-accent-border: var(--opl-accent-border-dark);
+  --opl-accent-mark: var(--opl-accent-mark-dark);
+  --opl-cta-bg: var(--opl-cta-bg-dark);
+  --opl-cta-fg: var(--opl-cta-fg-dark);
+  --opl-cta-hover: var(--opl-cta-hover-dark);
+  --opl-ok: var(--opl-ok-dark);
+  --opl-ok-soft: var(--opl-ok-soft-dark);
+  --opl-ok-border: var(--opl-ok-border-dark);
+  --opl-warn: var(--opl-warn-dark);
+  --opl-warn-soft: var(--opl-warn-soft-dark);
+  --opl-warn-border: var(--opl-warn-border-dark);
+  --opl-danger: var(--opl-danger-dark);
+  --opl-danger-soft: var(--opl-danger-soft-dark);
+  --opl-danger-border: var(--opl-danger-border-dark);
+  --opl-shadow-card: var(--opl-shadow-card-dark);
+  --opl-shadow-popover: var(--opl-shadow-popover-dark);
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   -webkit-text-size-adjust: 100%;
 }
-.container {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 20px 16px 56px;
+
+body {
+  margin: 0;
+  font-family: var(--opl-font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--opl-ink-primary);
+  background: var(--opl-bg-canvas);
+  accent-color: var(--opl-accent);
+  caret-color: var(--opl-accent);
 }
-.topbar {
-  display: flex;
-  flex-wrap: wrap;
+
+::selection {
+  background: var(--opl-accent-soft);
+  color: var(--opl-ink-primary);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+code {
+  font-family: var(--opl-font-mono);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--opl-accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Page Shells ---------- */
+.eval-page--portal {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  background:
+    radial-gradient(960px 380px at 50% -40px, var(--opl-accent-soft), transparent 72%),
+    var(--opl-bg-canvas);
+}
+
+.eval-page--workbench {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  background: var(--opl-bg-app);
+}
+
+/* ---------- Brand Lockup, 9-Dot Switcher & Theme Toggle ---------- */
+.opl-brand-anchor {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 16px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid var(--border);
+  gap: 6px;
+  min-width: 0;
+  flex-shrink: 0;
 }
-.brand {
+
+.opl-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 6px 4px 4px;
+  border-radius: var(--opl-r-sm);
+  color: var(--opl-ink-primary);
+  min-width: 0;
+  transition: background-color 140ms var(--opl-ease);
+}
+
+.opl-brand-lockup:hover {
+  background: var(--opl-bg-subtle);
+}
+
+.opl-brand-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 6.5px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.opl-brand-icon--sm {
+  width: 22px;
+  height: 22px;
+  border-radius: 5.5px;
+}
+
+.opl-brand-icon--dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) .opl-brand-icon--light {
+    display: none;
+  }
+  :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) .opl-brand-icon--dark {
+    display: block;
+  }
+}
+
+html[data-theme="dark"] .opl-brand-icon--light,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .opl-brand-icon--light {
+  display: none;
+}
+
+html[data-theme="dark"] .opl-brand-icon--dark,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .opl-brand-icon--dark {
+  display: block;
+}
+
+.opl-brand-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.opl-brand-parent {
+  font-size: 0.9375rem;
+  font-weight: 650;
+  letter-spacing: -0.018em;
+  color: var(--opl-ink-primary);
+}
+
+.opl-brand-sep {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--opl-ink-muted);
+  opacity: 0.65;
+  user-select: none;
+}
+
+.opl-brand-product {
+  font-size: 0.9375rem;
+  font-weight: 560;
+  letter-spacing: -0.012em;
+  color: var(--opl-ink-secondary);
+}
+
+.opl-switcher {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.opl-switcher__btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--opl-r-sm);
+  background: transparent;
+  color: var(--opl-ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 140ms var(--opl-ease), color 140ms var(--opl-ease), border-color 140ms var(--opl-ease);
+}
+
+.opl-switcher__btn:hover,
+.opl-switcher__btn[aria-expanded="true"] {
+  background: var(--opl-bg-inset);
+  border-color: var(--opl-border-strong);
+  color: var(--opl-ink-primary);
+}
+
+.opl-switcher__panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 120;
+  width: min(312px, calc(100vw - 28px));
+  border: 1px solid var(--opl-border-strong);
+  border-radius: 14px;
+  background: var(--opl-bg-surface);
+  box-shadow: 0 22px 48px -12px rgba(17, 17, 17, 0.22), 0 4px 14px -4px rgba(17, 17, 17, 0.1);
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+  transform-origin: top left;
+  animation: opl-switcher-in 150ms var(--opl-ease) both;
+}
+
+.opl-switcher__panel[hidden] {
+  display: none !important;
+}
+
+@keyframes opl-switcher-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.opl-switcher__caption {
+  padding: 2px 6px 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  color: var(--opl-ink-muted);
+}
+
+.opl-switcher__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.opl-switcher__item {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-weight: 700;
-  font-size: 1.08rem;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--opl-ink-primary);
+  min-width: 0;
+  transition: background-color 130ms var(--opl-ease), border-color 130ms var(--opl-ease);
 }
-.badge {
+
+.opl-switcher__item:hover {
+  background: var(--opl-bg-subtle);
+}
+
+.opl-switcher__glyph {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--opl-border);
+  background: var(--opl-bg-subtle);
+  color: var(--opl-ink-secondary);
   display: inline-flex;
   align-items: center;
-  padding: 2px 10px;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  background: var(--accent-soft);
-  color: var(--accent);
+  justify-content: center;
+  flex-shrink: 0;
 }
-.badge-ok { background: var(--ok-soft); color: var(--ok); }
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 20px;
-  box-shadow: var(--shadow);
-  margin-bottom: 16px;
-}
-h1, h2, h3 { margin: 0 0 10px; line-height: 1.35; }
-h1 { font-size: 1.35rem; }
-h2 { font-size: 1.12rem; }
-h3 { font-size: 0.98rem; }
-.muted { color: var(--muted); font-size: 0.9rem; }
-.grid-cards {
+
+.opl-switcher__copy {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  min-width: 0;
+  gap: 1px;
+}
+
+.opl-switcher__name {
+  font-size: 0.84rem;
+  font-weight: 640;
+  letter-spacing: -0.01em;
+  color: var(--opl-ink-primary);
+  line-height: 1.25;
+}
+
+.opl-switcher__desc {
+  font-size: 0.72rem;
+  color: var(--opl-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.25;
+}
+
+.opl-switcher__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  border-top: 1px solid var(--opl-border-subtle);
+  padding: 7px 4px 2px;
+  font-size: 0.75rem;
+}
+
+.opl-switcher__foot-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  color: var(--opl-ink-secondary);
+  font-weight: 540;
+  transition: background-color 130ms var(--opl-ease), color 130ms var(--opl-ease);
+}
+
+.opl-switcher__foot-link:hover {
+  background: var(--opl-bg-subtle);
+  color: var(--opl-ink-primary);
+}
+
+.opl-switcher__status-dot {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  background: var(--opl-ok);
+  flex-shrink: 0;
+}
+
+.opl-theme-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--opl-border);
+  border-radius: var(--opl-r-sm);
+  background: var(--opl-bg-surface);
+  color: var(--opl-ink-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms var(--opl-ease), color 140ms var(--opl-ease), border-color 140ms var(--opl-ease);
+}
+
+.opl-theme-btn:hover {
+  background: var(--opl-bg-subtle);
+  color: var(--opl-ink-primary);
+  border-color: var(--opl-border-strong);
+}
+
+.opl-theme-icon-sun {
+  display: none;
+}
+
+.opl-theme-icon-moon {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) .opl-theme-icon-sun {
+    display: block;
+  }
+  :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) .opl-theme-icon-moon {
+    display: none;
+  }
+}
+
+html[data-theme="dark"] .opl-theme-icon-sun,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .opl-theme-icon-sun {
+  display: block;
+}
+
+html[data-theme="dark"] .opl-theme-icon-moon,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .opl-theme-icon-moon {
+  display: none;
+}
+
+/* ---------- Public Portal 56px Topbar ---------- */
+.eval-nav-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  border-bottom: 1px solid var(--opl-border-subtle);
+  background: var(--opl-bg-topbar);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.eval-nav {
+  display: flex;
+  width: min(1080px, calc(100% - 48px));
+  height: var(--opl-topbar-public-h);
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0 auto;
+}
+
+.eval-nav__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.eval-nav__link {
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: var(--opl-ink-secondary);
+  font-size: 0.84375rem;
+  font-weight: 520;
+  white-space: nowrap;
+  transition: color 140ms var(--opl-ease), background-color 140ms var(--opl-ease);
+}
+
+.eval-nav__link:hover {
+  color: var(--opl-ink-primary);
+  background: var(--opl-bg-subtle);
+}
+
+/* ---------- Workbench 48px Topbar ---------- */
+.eval-wb-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  min-height: var(--opl-topbar-workbench-h);
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--opl-border);
+  background: var(--opl-bg-topbar);
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+}
+
+.eval-wb-topbar__inner {
+  display: flex;
+  max-width: 1120px;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 auto;
+}
+
+.eval-wb-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.eval-wb-title {
+  font-size: 0.9rem;
+  font-weight: 650;
+  letter-spacing: -0.014em;
+  color: var(--opl-ink-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eval-wb-meta {
+  font-size: 0.8125rem;
+  color: var(--opl-ink-muted);
+  white-space: nowrap;
+}
+
+.eval-wb-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: var(--opl-r-sm);
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 560;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 140ms var(--opl-ease), border-color 140ms var(--opl-ease), color 140ms var(--opl-ease);
+}
+
+.btn--sm {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 0.8125rem;
+}
+
+.btn--lg {
+  min-height: 44px;
+  padding: 0 22px;
+  font-size: 0.9375rem;
+}
+
+.btn--cta {
+  border-color: var(--opl-cta-bg);
+  background: var(--opl-cta-bg);
+  color: var(--opl-cta-fg);
+}
+
+.btn--cta:hover:not(:disabled) {
+  border-color: var(--opl-cta-hover);
+  background: var(--opl-cta-hover);
+}
+
+.btn--accent {
+  background: var(--opl-accent-fill);
+  color: #ffffff;
+}
+
+.btn--accent:hover:not(:disabled) {
+  background: var(--opl-accent-hover);
+}
+
+.btn--outline,
+.btn-secondary {
+  border-color: var(--opl-border-strong);
+  background: var(--opl-bg-surface);
+  color: var(--opl-ink-primary);
+}
+
+.btn--outline:hover:not(:disabled),
+.btn-secondary:hover:not(:disabled) {
+  background: var(--opl-bg-subtle);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- Portal Main, Hero, Project Cards & Pillars ---------- */
+.eval-main {
+  display: grid;
+  width: min(1080px, calc(100% - 48px));
+  min-width: 0;
+  align-content: start;
+  gap: 56px;
+  margin: 0 auto;
+  padding: 64px 0 80px;
+}
+
+.eval-hero {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  gap: 16px;
+  max-width: 680px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.eval-hero__title {
+  margin: 0;
+  color: var(--opl-ink-primary);
+  font-size: clamp(2rem, 4.1vw, 3rem);
+  font-weight: 700;
+  letter-spacing: -0.032em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.eval-hero__lede {
+  margin: 0;
+  max-width: 600px;
+  color: var(--opl-ink-secondary);
+  font-size: 1.03125rem;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.eval-section {
+  display: grid;
+  min-width: 0;
   gap: 16px;
 }
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.section-head h2 {
+  margin: 0;
+  color: var(--opl-ink-primary);
+  font-size: 1.0625rem;
+  font-weight: 660;
+  letter-spacing: -0.02em;
+}
+
+.section-head__note {
+  margin: 0;
+  color: var(--opl-ink-muted);
+  font-size: 0.8125rem;
+}
+
+.projects-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.project-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+  padding: 26px;
+  border: 1px solid var(--opl-border);
+  border-radius: var(--opl-r-lg);
+  background: var(--opl-bg-surface);
+  transition: border-color 160ms var(--opl-ease), background-color 160ms var(--opl-ease);
+}
+
+.project-card:hover {
+  border-color: var(--opl-border-strong);
+}
+
+.project-card--featured {
+  background:
+    linear-gradient(180deg, var(--opl-accent-soft) 0%, transparent 110px),
+    var(--opl-bg-surface);
+}
+
+.project-card--solo {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 28px 30px;
+}
+
+.project-card__lead {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.project-card__body {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.project-card__title {
+  margin: 0;
+  color: var(--opl-ink-primary);
+  font-size: 1.0625rem;
+  font-weight: 660;
+  letter-spacing: -0.018em;
+  line-height: 1.38;
+}
+
+.project-card__meta {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  color: var(--opl-ink-muted);
+  font-size: 0.84375rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.project-card__meta code {
+  color: var(--opl-ink-secondary);
+  font-size: 0.8125rem;
+}
+
+.meta-item {
+  white-space: nowrap;
+}
+
+.project-card__foot {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--opl-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.project-card--solo .project-card__action {
+  flex-shrink: 0;
+}
+
+.empty-card {
+  padding: 36px 24px;
+  border: 1px solid var(--opl-border);
+  border-radius: var(--opl-r-lg);
+  background: var(--opl-bg-surface);
+  text-align: center;
+}
+
+.empty-card h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 640;
+  color: var(--opl-ink-primary);
+}
+
+.empty-card p {
+  margin: 0 auto;
+  max-width: 520px;
+  color: var(--opl-ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.eval-glyph {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid var(--opl-border);
+  background: var(--opl-bg-subtle);
+  color: var(--opl-ink-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.eval-glyph--lg {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+}
+
+.eval-glyph--accent {
+  border-color: var(--opl-accent-border);
+  background: var(--opl-accent-soft);
+  color: var(--opl-accent);
+}
+
+.pillars-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.pillar-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  border: 1px solid var(--opl-border);
+  border-radius: var(--opl-r-lg);
+  background: var(--opl-bg-surface);
+}
+
+.pillar-card__head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.pillar-card h3 {
+  margin: 0;
+  font-size: 0.96875rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--opl-ink-primary);
+}
+
+.pillar-card p {
+  margin: 0;
+  color: var(--opl-ink-secondary);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+/* ---------- Footer ---------- */
+.eval-footer {
+  border-top: 1px solid var(--opl-border-subtle);
+  background: var(--opl-bg-canvas);
+}
+
+.eval-footer__inner {
+  display: flex;
+  width: min(1080px, calc(100% - 48px));
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin: 0 auto;
+  padding: 20px 0;
+  color: var(--opl-ink-muted);
+  font-size: 0.8125rem;
+}
+
+.eval-footer__brand {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.eval-footer__inner strong {
+  color: var(--opl-ink-primary);
+  font-weight: 640;
+}
+
+.eval-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.eval-footer__links a {
+  transition: color 140ms var(--opl-ease);
+}
+
+.eval-footer__links a:hover {
+  color: var(--opl-ink-primary);
+}
+
+/* ---------- Auth Card (Login) ---------- */
+.auth-wrap {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 40px 16px 64px;
+}
+
+.auth-card {
+  width: min(480px, 100%);
+  padding: 32px 30px;
+  border: 1px solid var(--opl-border);
+  border-radius: var(--opl-r-lg);
+  background: var(--opl-bg-surface);
+  box-shadow: var(--opl-shadow-card);
+}
+
+.auth-card p {
+  text-wrap: pretty;
+}
+
+.auth-card__head {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.auth-card h1 {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+  color: var(--opl-ink-primary);
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.84375rem;
+  font-weight: 600;
+  color: var(--opl-ink-primary);
+}
+
+/* ---------- Workbench Workspace & Cards ---------- */
+.wb-container {
+  width: min(1080px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 24px 0 64px;
+}
+
+.card {
+  background: var(--opl-bg-surface);
+  border: 1px solid var(--opl-border);
+  border-radius: var(--opl-r-lg);
+  padding: 22px 24px;
+  margin-bottom: 16px;
+}
+
+.card h1 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.card h2 {
+  margin: 0 0 10px;
+  font-size: 1.0625rem;
+  font-weight: 660;
+  letter-spacing: -0.016em;
+  color: var(--opl-ink-primary);
+}
+
+.card h3 {
+  margin: 0 0 8px;
+  font-size: 0.96875rem;
+  font-weight: 640;
+}
+
+.muted {
+  color: var(--opl-ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.progress-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+}
+
+.progress-summary {
+  font-size: 0.9375rem;
+  font-weight: 650;
+  color: var(--opl-ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: var(--opl-r-pill);
+  background: var(--opl-bg-inset);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: var(--opl-r-pill);
+  background: var(--opl-accent-fill);
+  transition: width 220ms var(--opl-ease);
+}
+
+.case-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pill {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--opl-border);
+  border-radius: var(--opl-r-sm);
+  background: var(--opl-bg-surface);
+  color: var(--opl-ink-secondary);
+  font-family: var(--opl-font-mono);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color 130ms var(--opl-ease), border-color 130ms var(--opl-ease), color 130ms var(--opl-ease);
+}
+
+.pill:hover {
+  background: var(--opl-bg-subtle);
+  border-color: var(--opl-border-strong);
+  color: var(--opl-ink-primary);
+}
+
+.pill.done {
+  border-color: var(--opl-ok-border);
+  background: var(--opl-ok-soft);
+  color: var(--opl-ok);
+}
+
+.pill.active {
+  border-color: var(--opl-cta-bg);
+  background: var(--opl-cta-bg);
+  color: var(--opl-cta-fg);
+}
+
+.case-prompt-box {
+  background: var(--opl-bg-subtle);
+  border: 1px solid var(--opl-border);
+  border-radius: var(--opl-r-md);
+  padding: 16px 18px;
+  margin-top: 10px;
+}
+
+.case-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.case-status {
+  font-size: 0.8125rem;
+  font-weight: 560;
+  color: var(--opl-ok);
+}
+
 .arms-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
-  margin: 16px 0;
+  gap: 14px;
+  margin-top: 16px;
 }
+
 .arm-box {
-  background: var(--surface-alt);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px;
+  background: var(--opl-bg-surface);
+  border: 1px solid var(--opl-border);
+  border-radius: var(--opl-r-md);
+  padding: 16px 18px;
 }
+
 .arm-header {
-  font-weight: 700;
-  color: var(--accent);
-  margin-bottom: 8px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+  font-weight: 660;
+  color: var(--opl-accent);
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--opl-border-subtle);
 }
+
+/* ---------- Safe Markdown Rendering ---------- */
 .md-body {
   word-break: break-word;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   line-height: 1.65;
+  color: var(--opl-ink-primary);
 }
 .md-body > :first-child { margin-top: 0; }
 .md-body > :last-child { margin-bottom: 0; }
 .md-body p { margin: 0 0 10px; }
-.md-body h3, .md-body h4, .md-body h5, .md-body h6 { margin: 12px 0 6px; font-weight: 700; }
+.md-body h3, .md-body h4, .md-body h5, .md-body h6 {
+  margin: 14px 0 6px;
+  font-weight: 650;
+  color: var(--opl-ink-primary);
+}
 .md-body ul, .md-body ol { margin: 6px 0 10px; padding-left: 22px; }
 .md-body li { margin: 3px 0; }
 .md-body blockquote {
-  margin: 8px 0;
-  padding: 6px 12px;
-  border-left: 3px solid var(--accent);
-  background: rgba(2, 132, 199, 0.06);
-  color: var(--muted);
-  border-radius: 0 6px 6px 0;
+  margin: 10px 0;
+  padding: 8px 14px;
+  background: var(--opl-accent-soft);
+  border: 1px solid var(--opl-accent-border);
+  border-radius: var(--opl-r-sm);
+  color: var(--opl-ink-secondary);
 }
 .md-body pre {
-  margin: 8px 0;
-  padding: 10px 12px;
-  background: #0f172a;
-  color: #f8fafc;
-  border-radius: 8px;
+  margin: 10px 0;
+  padding: 12px 14px;
+  background: #0c0d10;
+  color: #f3f4f6;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--opl-r-sm);
   overflow-x: auto;
-  font-size: 0.86rem;
+  font-size: 0.84375rem;
+  line-height: 1.55;
 }
 .md-body code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.88em;
-  background: rgba(15, 23, 42, 0.07);
-  padding: 1px 5px;
-  border-radius: 4px;
+  font-family: var(--opl-font-mono);
+  font-size: 0.86em;
+  background: var(--opl-bg-inset);
+  padding: 1.5px 5px;
+  border-radius: 5px;
 }
 .md-body pre code { background: none; padding: 0; color: inherit; }
-.md-body hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
-.md-body a { color: var(--accent); text-decoration: underline; }
+.md-body hr { border: none; border-top: 1px solid var(--opl-border); margin: 14px 0; }
+.md-body a { color: var(--opl-accent); text-decoration: underline; text-underline-offset: 2px; }
 .md-table-wrap { overflow-x: auto; margin: 10px 0; }
-.md-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; background: var(--surface); }
-.md-table th, .md-table td { border: 1px solid var(--border); padding: 7px 10px; }
-.md-table thead th { background: var(--surface-alt); font-weight: 600; }
+.md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  background: var(--opl-bg-surface);
+  font-variant-numeric: tabular-nums;
+}
+.md-table th, .md-table td {
+  border: 1px solid var(--opl-border);
+  padding: 8px 10px;
+}
+.md-table thead th {
+  background: var(--opl-bg-subtle);
+  font-weight: 620;
+}
+
+/* ---------- Media Gallery & Lightbox ---------- */
 .media-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -168,9 +1381,9 @@ h3 { font-size: 0.98rem; }
   margin-top: 12px;
 }
 .media-card {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
+  border: 1px solid var(--opl-border);
+  border-radius: var(--opl-r-md);
+  background: var(--opl-bg-surface);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -178,7 +1391,7 @@ h3 { font-size: 0.98rem; }
 .media-thumb-btn {
   border: none;
   padding: 0;
-  background: #0f172a;
+  background: #0c0d10;
   cursor: zoom-in;
   display: block;
   width: 100%;
@@ -196,35 +1409,52 @@ h3 { font-size: 0.98rem; }
   background: #000;
 }
 .media-caption {
-  padding: 6px 8px;
-  font-size: 0.78rem;
-  color: var(--muted);
+  padding: 7px 10px;
+  font-size: 0.8125rem;
+  color: var(--opl-ink-muted);
   word-break: break-all;
 }
 .media-placeholder {
   padding: 12px;
-  font-size: 0.82rem;
-  color: var(--warn);
-  background: #fef3c7;
+  font-size: 0.8125rem;
+  color: var(--opl-warn);
+  background: var(--opl-warn-soft);
 }
+
 .eval-lightbox {
-  border: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 14px;
   padding: 0;
   max-width: min(94vw, 1200px);
   max-height: 92vh;
-  background: #0f172a;
-  color: #f8fafc;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  background: #0c0d10;
+  color: #f3f4f6;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62);
 }
-.eval-lightbox::backdrop { background: rgba(15, 23, 42, 0.78); }
+.eval-lightbox::backdrop {
+  background: rgba(12, 13, 16, 0.8);
+  backdrop-filter: blur(4px);
+}
 .eval-lightbox-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 10px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.eval-lightbox-title {
+  font-size: 0.875rem;
+  word-break: break-all;
+  color: #f3f4f6;
+}
+.eval-lightbox-close {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f3f4f6;
+}
+.eval-lightbox-close:hover {
+  background: rgba(255, 255, 255, 0.16);
 }
 .eval-lightbox-img {
   display: block;
@@ -233,113 +1463,563 @@ h3 { font-size: 0.98rem; }
   margin: 0 auto;
   object-fit: contain;
 }
-.case-pills {
+
+/* ---------- Grading Form & Brand-Consistent Controls ---------- */
+.q-block {
+  padding: 18px 0;
+  border-top: 1px solid var(--opl-border-subtle);
+}
+.q-block:first-child {
+  border-top: none;
+  padding-top: 4px;
+}
+.q-title {
+  font-size: 0.9375rem;
+  font-weight: 620;
+  color: var(--opl-ink-primary);
+  margin-bottom: 4px;
+}
+.req {
+  color: var(--opl-danger);
+  margin-left: 4px;
+}
+.opt-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: 10px;
+  margin-top: 10px;
 }
-.pill {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 0.86rem;
-  cursor: pointer;
-  font-weight: 500;
-}
-.pill.done { border-color: #86efac; background: var(--ok-soft); color: var(--ok); }
-.pill.active { border-color: var(--accent); background: var(--accent); color: #fff; }
-.q-block {
-  padding: 14px 0;
-  border-top: 1px solid var(--border);
-}
-.q-block:first-child { border-top: none; }
-.q-title { font-weight: 600; margin-bottom: 6px; }
-.req { color: var(--danger); margin-left: 4px; }
-.opt-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
 .opt-item {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  cursor: pointer;
   min-height: 44px;
-  font-size: 0.93rem;
+  border: 1px solid var(--opl-border);
+  border-radius: 10px;
+  background: var(--opl-bg-surface);
+  color: var(--opl-ink-primary);
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: border-color 130ms var(--opl-ease), background-color 130ms var(--opl-ease);
+}
+.opt-item:hover {
+  background: var(--opl-bg-subtle);
+  border-color: var(--opl-border-strong);
 }
 .opt-item:has(input:checked) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--opl-accent-border);
+  background: var(--opl-accent-soft);
+  color: var(--opl-ink-primary);
   font-weight: 600;
 }
-input[type="text"], input[type="password"], textarea, select {
+.opt-item:has(input:focus-visible) {
+  outline: 2px solid var(--opl-accent);
+  outline-offset: 2px;
+}
+.opt-item input[type="radio"],
+.opt-item input[type="checkbox"] {
+  accent-color: var(--opl-accent);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+@supports not (accent-color: #0369a1) {
+  .opt-item input[type="radio"],
+  .opt-item input[type="checkbox"] {
+    position: absolute;
+    clip-path: inset(50%);
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    white-space: nowrap;
+  }
+  .opt-item > span {
+    position: relative;
+    padding-left: 24px;
+  }
+  .opt-item > span::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 15px;
+    height: 15px;
+    border: 1.5px solid var(--opl-border-strong);
+    background: var(--opl-bg-surface);
+    border-radius: 4px;
+  }
+  .opt-item input[type="radio"] + span::before {
+    border-radius: 50%;
+  }
+  .opt-item input:checked + span::before {
+    background: var(--opl-accent);
+    border-color: var(--opl-accent);
+  }
+  .opt-item input[type="checkbox"]:checked + span::after {
+    content: "✓";
+    position: absolute;
+    left: 3px;
+    top: 50%;
+    transform: translateY(-52%);
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .opt-item input[type="radio"]:checked + span::after {
+    content: "";
+    position: absolute;
+    left: 4.5px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #fff;
+  }
+}
+
+input[type="text"],
+input[type="password"],
+textarea,
+select {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 0.96rem;
+  border: 1px solid var(--opl-border-strong);
+  border-radius: var(--opl-r-sm);
+  font-size: 0.9375rem;
   font-family: inherit;
-  background: var(--surface);
+  color: var(--opl-ink-primary);
+  background: var(--opl-bg-surface);
+  transition: border-color 130ms var(--opl-ease), box-shadow 130ms var(--opl-ease);
 }
-textarea { min-height: 92px; resize: vertical; }
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 10px 18px;
-  min-height: 44px;
-  border: none;
-  border-radius: 10px;
-  font-size: 0.95rem;
-  font-weight: 600;
-  cursor: pointer;
-  background: var(--accent);
-  color: #fff;
-  text-decoration: none;
+
+input[type="text"]:focus,
+input[type="password"]:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--opl-accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--opl-accent-soft);
 }
-.btn:hover { background: var(--accent-hover); }
-.btn-secondary {
-  background: var(--surface-alt);
-  color: var(--text);
-  border: 1px solid var(--border);
+
+textarea {
+  min-height: 96px;
+  resize: vertical;
+  line-height: 1.55;
 }
-.btn-secondary:hover { background: var(--border); }
+
+.form-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--opl-border-subtle);
+}
+
+.missing-cases {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .status-msg {
   margin-top: 12px;
   padding: 10px 14px;
-  border-radius: 8px;
-  font-size: 0.9rem;
+  border-radius: var(--opl-r-sm);
+  border: 1px solid transparent;
+  font-size: 0.875rem;
   display: none;
 }
-.status-msg.err { display: block; background: #fee2e2; color: var(--danger); }
-.status-msg.ok { display: block; background: var(--ok-soft); color: var(--ok); }
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.88rem;
+.status-msg.err {
+  display: block;
+  background: var(--opl-danger-soft);
+  border-color: var(--opl-danger-border);
+  color: var(--opl-danger);
 }
-th, td {
-  text-align: left;
-  padding: 10px 8px;
-  border-bottom: 1px solid var(--border);
+.status-msg.ok {
+  display: block;
+  background: var(--opl-ok-soft);
+  border-color: var(--opl-ok-border);
+  color: var(--opl-ok);
 }
+
 .rank-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   margin-bottom: 8px;
 }
-@media (max-width: 640px) {
-  .container { padding: 14px 12px 44px; }
-  .card { padding: 15px; }
-  .opt-list { flex-direction: column; }
-  .opt-item { width: 100%; }
+
+.rank-label {
+  min-width: 58px;
+  font-size: 0.84375rem;
+  font-weight: 600;
+  color: var(--opl-ink-secondary);
+  font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Admin Overview & Table ---------- */
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.stat-card {
+  padding: 18px 20px;
+  border: 1px solid var(--opl-border);
+  border-radius: var(--opl-r-md);
+  background: var(--opl-bg-surface);
+}
+
+.stat-card__label {
+  font-size: 0.8125rem;
+  color: var(--opl-ink-muted);
+  margin-bottom: 4px;
+}
+
+.stat-card__value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--opl-ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+th, td {
+  text-align: left;
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--opl-border-subtle);
+}
+
+thead th {
+  font-size: 0.8125rem;
+  font-weight: 620;
+  color: var(--opl-ink-muted);
+  border-bottom-color: var(--opl-border);
+  white-space: nowrap;
+}
+
+tbody tr:hover {
+  background: var(--opl-bg-subtle);
+}
+
+.import-list {
+  margin: 12px 0 18px;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  font-size: 0.875rem;
+  word-break: break-all;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 960px) {
+  .pillars-grid {
+    grid-template-columns: 1fr;
+  }
+  .projects-grid {
+    grid-template-columns: 1fr;
+  }
+  .project-card--solo {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .project-card--solo .project-card__action .btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .eval-nav,
+  .eval-main,
+  .eval-footer__inner {
+    width: calc(100% - 32px);
+  }
+  .eval-nav__link {
+    display: none;
+  }
+  .eval-hero__lede {
+    text-wrap: balance;
+  }
+  .eval-main {
+    gap: 40px;
+    padding: 40px 0 56px;
+  }
+  .project-card,
+  .project-card--solo,
+  .pillar-card {
+    padding: 20px;
+  }
+  .admin-stats {
+    grid-template-columns: 1fr;
+  }
+  .wb-container {
+    width: calc(100% - 24px);
+    padding: 16px 0 48px;
+  }
+  .card {
+    padding: 16px;
+  }
+  .opt-list {
+    flex-direction: column;
+  }
+  .opt-item {
+    width: 100%;
+  }
+  .form-actions .btn--cta {
+    flex: 1 1 auto;
+  }
+  .eval-footer__links {
+    gap: 10px 14px;
+  }
+  .eval-wb-meta {
+    display: none;
+  }
+  .opl-brand-anchor {
+    gap: 3px;
+  }
+  .opl-brand-lockup {
+    gap: 7px;
+    padding: 4px;
+  }
+  .opl-brand-icon {
+    width: 24px;
+    height: 24px;
+  }
+  .opl-brand-wordmark {
+    gap: 5px;
+  }
+  .opl-brand-parent,
+  .opl-brand-product {
+    font-size: 0.875rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .opl-switcher__panel {
+    animation: none;
+  }
+  .btn,
+  .opl-brand-lockup,
+  .opl-switcher__btn,
+  .opl-switcher__item,
+  .opl-switcher__foot-link,
+  .opl-theme-btn,
+  .eval-nav__link,
+  .eval-footer__links a,
+  .project-card,
+  .pill,
+  .progress-fill,
+  .opt-item,
+  input[type="text"],
+  input[type="password"],
+  textarea,
+  select {
+    transition: none;
+  }
+}
+""".strip()
+
+CHROME_JS = """
+(function () {
+  "use strict";
+  var cfg = window.__EVAL_THEME_CFG || { cookieName: "", cookieDomain: "" };
+  var STORAGE_KEY = "opl-theme";
+  var meta = document.querySelector('meta[name="color-scheme"]');
+  var media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+  function writeCookie(val) {
+    if (!cfg.cookieName) return;
+    try {
+      var domPart = cfg.cookieDomain ? "; Domain=" + cfg.cookieDomain : "";
+      var secPart = (cfg.cookieDomain || location.protocol === "https:") ? "; Secure" : "";
+      document.cookie = cfg.cookieName + "=" + val + domPart + "; Path=/; Max-Age=31536000; SameSite=Lax" + secPart;
+    } catch (_) {}
+  }
+
+  function readCookie() {
+    if (!cfg.cookieName) return null;
+    try {
+      var re = new RegExp("(?:^|;\\s*)" + cfg.cookieName + "=(light|dark|system)(?:;|$)");
+      var m = (document.cookie || "").match(re);
+      return m ? m[1] : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function readStored() {
+    var c = readCookie();
+    if (c === "light" || c === "dark") {
+      try { localStorage.setItem(STORAGE_KEY, c); } catch (_) {}
+      return c;
+    }
+    if (c === "system") {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      return null;
+    }
+    try {
+      var s = localStorage.getItem(STORAGE_KEY);
+      if (s === "light" || s === "dark") return s;
+    } catch (_) {}
+    return null;
+  }
+
+  function persist(choice) {
+    try {
+      if (choice === "light" || choice === "dark") {
+        localStorage.setItem(STORAGE_KEY, choice);
+        writeCookie(choice);
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+        writeCookie("system");
+      }
+    } catch (_) {
+      writeCookie(choice || "system");
+    }
+  }
+
+  function resolveEffective(stored) {
+    if (stored === "light" || stored === "dark") return stored;
+    return media && media.matches ? "dark" : "light";
+  }
+
+  var toggleBtn = document.getElementById("eval-theme-toggle");
+
+  function applyTheme(stored) {
+    if (meta) {
+      meta.content = (stored === "light" || stored === "dark") ? stored : "light dark";
+    }
+    var eff = resolveEffective(stored);
+    document.documentElement.dataset.theme = eff;
+    if (toggleBtn) {
+      var label = eff === "dark" ? "当前深色外观，点击切换为浅色" : "当前浅色外观，点击切换为深色";
+      toggleBtn.setAttribute("aria-label", label);
+      toggleBtn.setAttribute("title", label);
+    }
+  }
+
+  applyTheme(readStored());
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener("click", function () {
+      var cur = readStored();
+      var rendered = resolveEffective(cur);
+      var target = rendered === "dark" ? "light" : "dark";
+      var sysPref = media && media.matches ? "dark" : "light";
+      if (target === sysPref) {
+        persist(null);
+        applyTheme(null);
+      } else {
+        persist(target);
+        applyTheme(target);
+      }
+    });
+  }
+
+  if (media && typeof media.addEventListener === "function") {
+    media.addEventListener("change", function () {
+      if (!readStored()) applyTheme(null);
+    });
+  }
+
+  window.addEventListener("storage", function (ev) {
+    if (ev.key === STORAGE_KEY) {
+      applyTheme(readStored());
+    }
+  });
+
+  // 9-dot app switcher keyboard & outside-click controller
+  var switchers = document.querySelectorAll("[data-eval-switcher]");
+  for (var i = 0; i < switchers.length; i++) {
+    (function (container) {
+      var btn = container.querySelector(".opl-switcher__btn");
+      var panel = container.querySelector(".opl-switcher__panel");
+      if (!btn || !panel) return;
+      var links = Array.prototype.slice.call(panel.querySelectorAll("a[href]"));
+
+      function closePanel(restoreFocus) {
+        if (panel.hidden) return;
+        panel.hidden = true;
+        btn.setAttribute("aria-expanded", "false");
+        if (restoreFocus) btn.focus();
+      }
+
+      function openPanel(focusFirst) {
+        panel.hidden = false;
+        btn.setAttribute("aria-expanded", "true");
+        if (focusFirst && links.length) links[0].focus();
+      }
+
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        if (panel.hidden) openPanel(false);
+        else closePanel(false);
+      });
+
+      btn.addEventListener("keydown", function (ev) {
+        if (ev.key === "ArrowDown" || ev.key === "Enter" || ev.key === " ") {
+          if (panel.hidden) {
+            ev.preventDefault();
+            openPanel(true);
+          }
+        } else if (ev.key === "Escape") {
+          closePanel(true);
+        }
+      });
+
+      panel.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape") {
+          ev.preventDefault();
+          closePanel(true);
+          return;
+        }
+        var idx = links.indexOf(document.activeElement);
+        if (idx === -1) return;
+        var next = -1;
+        if (ev.key === "ArrowRight") next = (idx + 1) % links.length;
+        else if (ev.key === "ArrowLeft") next = (idx - 1 + links.length) % links.length;
+        else if (ev.key === "ArrowDown") next = Math.min(links.length - 1, idx + 2);
+        else if (ev.key === "ArrowUp") next = Math.max(0, idx - 2);
+        if (next >= 0 && next !== idx) {
+          ev.preventDefault();
+          links[next].focus();
+        }
+      });
+
+      document.addEventListener("pointerdown", function (ev) {
+        if (!panel.hidden && ev.target instanceof Node && !container.contains(ev.target)) {
+          closePanel(false);
+        }
+      });
+    })(switchers[i]);
+  }
+})();
 """.strip()
 
 CORE_JS = """
@@ -457,7 +2137,7 @@ CORE_JS = """
     return caseItem.saved_responses ? JSON.parse(JSON.stringify(caseItem.saved_responses)) : {};
   }
 
-  function collectFormResponses(rubric, caseItem) {
+  function collectFormResponses(rubric) {
     const out = {};
     for (const q of rubric.questions) {
       if (q.type === "single_choice" || q.type === "pairwise" || q.type === "likert") {
@@ -491,20 +2171,20 @@ CORE_JS = """
     if (q.type === "single_choice") {
       body = '<div class="opt-list">' + q.options.map(function (opt) {
         const ck = val === opt.value ? " checked" : "";
-        return '<label class="opt-item"><input type="radio" name="q_' + escapeHtml(q.id) + '" value="' + escapeHtml(opt.value) + '"' + ck + '><span>' + escapeHtml(opt.label) + "</span></label>";
+        return '<label class="opt-item"><input type="radio" name="q_' + escapeHtml(q.id) + '" value="' + escapeHtml(opt.value) + '"' + ck + "><span>" + escapeHtml(opt.label) + "</span></label>";
       }).join("") + "</div>";
     } else if (q.type === "multi_choice") {
       const arr = Array.isArray(val) ? val : [];
       body = '<div class="opt-list">' + q.options.map(function (opt) {
         const ck = arr.indexOf(opt.value) >= 0 ? " checked" : "";
-        return '<label class="opt-item"><input type="checkbox" name="q_' + escapeHtml(q.id) + '" value="' + escapeHtml(opt.value) + '"' + ck + '><span>' + escapeHtml(opt.label) + "</span></label>";
+        return '<label class="opt-item"><input type="checkbox" name="q_' + escapeHtml(q.id) + '" value="' + escapeHtml(opt.value) + '"' + ck + "><span>" + escapeHtml(opt.label) + "</span></label>";
       }).join("") + "</div>";
     } else if (q.type === "likert") {
       const items = [];
       for (let score = q.min; score <= q.max; score++) {
         const anchor = (q.anchors && q.anchors[String(score)]) ? (" · " + q.anchors[String(score)]) : "";
         const ck = Number(val) === score ? " checked" : "";
-        items.push('<label class="opt-item"><input type="radio" name="q_' + escapeHtml(q.id) + '" value="' + score + '"' + ck + '><span>' + score + escapeHtml(anchor) + "</span></label>");
+        items.push('<label class="opt-item"><input type="radio" name="q_' + escapeHtml(q.id) + '" value="' + score + '"' + ck + "><span>" + score + escapeHtml(anchor) + "</span></label>");
       }
       body = '<div class="opt-list">' + items.join("") + "</div>";
     } else if (q.type === "pairwise") {
@@ -516,7 +2196,7 @@ CORE_JS = """
       }
       body = '<div class="opt-list">' + opts.map(function (opt) {
         const ck = val === opt.value ? " checked" : "";
-        return '<label class="opt-item"><input type="radio" name="q_' + escapeHtml(q.id) + '" value="' + escapeHtml(opt.value) + '"' + ck + '><span>' + escapeHtml(opt.label) + "</span></label>";
+        return '<label class="opt-item"><input type="radio" name="q_' + escapeHtml(q.id) + '" value="' + escapeHtml(opt.value) + '"' + ck + "><span>" + escapeHtml(opt.label) + "</span></label>";
       }).join("") + "</div>";
     } else if (q.type === "ranking") {
       const cur = Array.isArray(val) ? val : [];
@@ -525,14 +2205,14 @@ CORE_JS = """
         const optionsHtml = '<option value="">请选择第 ' + (rankIdx + 1) + ' 名...</option>' +
           caseItem.display_outputs.map(function (arm) {
             const sel = selectedVal === arm.slot_id ? " selected" : "";
-            return '<option value="' + escapeHtml(arm.slot_id) + '"' + sel + '>' + escapeHtml(arm.label) + "</option>";
+            return '<option value="' + escapeHtml(arm.slot_id) + '"' + sel + ">" + escapeHtml(arm.label) + "</option>";
           }).join("");
-        return '<div class="rank-row"><span class="badge">第 ' + (rankIdx + 1) + ' 名</span><select data-rank-q="' + escapeHtml(q.id) + '">' + optionsHtml + "</select></div>";
+        return '<div class="rank-row"><span class="rank-label">第 ' + (rankIdx + 1) + ' 名</span><select data-rank-q="' + escapeHtml(q.id) + '">' + optionsHtml + "</select></div>";
       });
-      body = '<div style="margin-top:8px">' + rows.join("") + "</div>";
+      body = '<div style="margin-top:10px">' + rows.join("") + "</div>";
     } else if (q.type === "text") {
       const txt = typeof val === "string" ? val : "";
-      body = '<div style="margin-top:8px"><textarea id="q_text_' + escapeHtml(q.id) + '" placeholder="' + escapeHtml(q.placeholder || "请输入临床判断依据或修改建议...") + '">' + escapeHtml(txt) + "</textarea></div>";
+      body = '<div style="margin-top:10px"><textarea id="q_text_' + escapeHtml(q.id) + '" placeholder="' + escapeHtml(q.placeholder || "请输入临床判断依据或修改建议...") + '">' + escapeHtml(txt) + "</textarea></div>";
     }
 
     return '<div class="q-block"><div class="q-title">' + escapeHtml(q.prompt) + reqMark + "</div>" + help + body + "</div>";
@@ -544,7 +2224,7 @@ CORE_JS = """
       const label = escapeHtml(m.label || m.key || "附件");
       if (m.status !== "ok" || !m.url) {
         const hint = m.status === "unconfigured" ? "媒体存储未配置" : "媒体链接不可用";
-        return '<div class="media-card"><div class="media-placeholder">' + hint + '：' + label + "</div></div>";
+        return '<div class="media-card"><div class="media-placeholder">' + hint + "：" + label + "</div></div>";
       }
       const urlEsc = escapeHtml(m.url);
       if (m.kind === "image") {
@@ -570,21 +2250,36 @@ CORE_JS = """
     dlg = document.createElement("dialog");
     dlg.id = "eval-lightbox";
     dlg.className = "eval-lightbox";
+    dlg.setAttribute("closedby", "any");
+    dlg.setAttribute("aria-labelledby", "eval-lightbox-title");
     dlg.innerHTML =
       '<div class="eval-lightbox-bar">' +
-        '<span id="eval-lightbox-title" style="font-size:0.88rem;word-break:break-all"></span>' +
-        '<button type="button" id="eval-lightbox-close" class="btn btn-secondary" style="min-height:34px;padding:4px 12px">关闭</button>' +
+        '<span id="eval-lightbox-title" class="eval-lightbox-title"></span>' +
+        '<button type="button" id="eval-lightbox-close" class="btn btn--sm btn--outline eval-lightbox-close">关闭</button>' +
       "</div>" +
       '<img id="eval-lightbox-img" class="eval-lightbox-img" alt="" referrerpolicy="no-referrer">';
     document.body.appendChild(dlg);
     document.getElementById("eval-lightbox-close").addEventListener("click", function () { dlg.close(); });
-    dlg.addEventListener("click", function (ev) { if (ev.target === dlg) dlg.close(); });
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      dlg.addEventListener("click", function (event) {
+        if (event.target !== dlg) return;
+        const rect = dlg.getBoundingClientRect();
+        const isDialogContent = (
+          rect.top <= event.clientY &&
+          event.clientY <= rect.top + rect.height &&
+          rect.left <= event.clientX &&
+          event.clientX <= rect.left + rect.width
+        );
+        if (isDialogContent) return;
+        dlg.close();
+      });
+    }
     return dlg;
   }
 
   function renderCurrentCase() {
     if (!STATE || !STATE.cases.length) {
-      appRoot.innerHTML = '<div class="card">暂无待评测病例。</div>';
+      appRoot.innerHTML = '<div class="card"><p class="muted" style="margin:0">暂无待评测病例。</p></div>';
       return;
     }
     const c = STATE.cases[currentIdx];
@@ -592,7 +2287,9 @@ CORE_JS = """
     notifyCaseOpen(c.case_id);
     lsSet("last_case_id", c.case_id);
 
+    const total = STATE.cases.length;
     const doneCount = STATE.cases.filter(function (x) { return x.completed; }).length;
+    const pct = Math.round((doneCount / total) * 100);
     const pillsHtml = STATE.cases.map(function (item, idx) {
       const cls = ["pill"];
       if (item.completed) cls.push("done");
@@ -617,25 +2314,33 @@ CORE_JS = """
 
     appRoot.innerHTML =
       '<div class="card">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">' +
-          '<div><strong>评测进度：' + doneCount + " / " + STATE.cases.length + '</strong> <span class="muted">（专家编号：' + escapeHtml(STATE.rater.rater_anon_id) + " · 量表 " + escapeHtml(STATE.rubric.rubric_version) + "）</span></div>" +
-          (doneCount === STATE.cases.length ? '<span class="badge badge-ok">全部病例已完成</span>' : '<span class="badge">支持随时关闭断点续评</span>') +
+        '<div class="progress-row">' +
+          '<div class="progress-summary">评测进度 ' + doneCount + " / " + total + "</div>" +
+          '<div class="muted">' +
+            (doneCount === total ? "全部病例已完成，可点击任意病例复核修改" : ("量表 " + escapeHtml(STATE.rubric.rubric_version) + " · 支持随时关闭续评")) +
+          "</div>" +
+        "</div>" +
+        '<div class="progress-track" role="progressbar" aria-valuenow="' + doneCount + '" aria-valuemin="0" aria-valuemax="' + total + '" aria-label="评测完成进度">' +
+          '<div class="progress-fill" style="width:' + pct + '%"></div>' +
         "</div>" +
         '<div class="case-pills">' + pillsHtml + "</div>" +
       "</div>" +
       '<div class="card">' +
-        '<h2>病例 ' + escapeHtml(c.case_id) + (c.completed ? ' <span class="badge badge-ok">已提交，可修改重提</span>' : "") + "</h2>" +
-        '<div class="md-body" style="background:var(--surface-alt);padding:14px;border-radius:10px;margin-top:8px">' + promptBody + "</div>" +
+        '<div class="case-head">' +
+          "<h2>病例 " + escapeHtml(c.case_id) + "</h2>" +
+          (c.completed ? '<span class="case-status">已提交，可修改重提</span>' : "") +
+        "</div>" +
+        '<div class="case-prompt-box md-body">' + promptBody + "</div>" +
         caseMediaHtml +
         '<div class="arms-grid">' + armsHtml + "</div>" +
       "</div>" +
       '<form id="case-grade-form" class="card">' +
         "<h2>专家评分表</h2>" +
         questionsHtml +
-        '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:16px">' +
-          '<button type="submit" class="btn">保存并进入下一例</button>' +
-          (currentIdx > 0 ? '<button type="button" id="prev-case-btn" class="btn btn-secondary">上一例</button>' : "") +
-          (currentIdx + 1 < STATE.cases.length ? '<button type="button" id="next-case-btn" class="btn btn-secondary">下一例</button>' : "") +
+        '<div class="form-actions">' +
+          '<button type="submit" class="btn btn--cta btn--lg">保存并进入下一例</button>' +
+          (currentIdx > 0 ? '<button type="button" id="prev-case-btn" class="btn btn--outline btn--lg">上一例</button>' : "") +
+          (currentIdx + 1 < total ? '<button type="button" id="next-case-btn" class="btn btn--outline btn--lg">下一例</button>' : "") +
         "</div>" +
         '<div id="grade-msg" class="status-msg"></div>' +
       "</form>";
@@ -664,15 +2369,15 @@ CORE_JS = """
 
     const formEl = document.getElementById("case-grade-form");
     formEl.addEventListener("change", function () {
-      lsSet("draft:" + c.case_id, JSON.stringify(collectFormResponses(STATE.rubric, c)));
+      lsSet("draft:" + c.case_id, JSON.stringify(collectFormResponses(STATE.rubric)));
     });
     formEl.addEventListener("input", function () {
-      lsSet("draft:" + c.case_id, JSON.stringify(collectFormResponses(STATE.rubric, c)));
+      lsSet("draft:" + c.case_id, JSON.stringify(collectFormResponses(STATE.rubric)));
     });
     formEl.addEventListener("submit", async function (ev) {
       ev.preventDefault();
       const msgEl = document.getElementById("grade-msg");
-      const responses = collectFormResponses(STATE.rubric, c);
+      const responses = collectFormResponses(STATE.rubric);
       const durationMs = currentDwellMs();
       try {
         const res = await fetch(BASE + "/api/cases/" + encodeURIComponent(c.case_id) + "/submit", {
@@ -693,7 +2398,7 @@ CORE_JS = """
         const nextPending = STATE.cases.findIndex(function (item, i) { return i > currentIdx && !item.completed; });
         if (nextPending >= 0) {
           currentIdx = nextPending;
-        } else if (currentIdx + 1 < STATE.cases.length) {
+        } else if (currentIdx + 1 < total) {
           currentIdx += 1;
         }
         renderCurrentCase();
@@ -728,134 +2433,433 @@ CORE_JS = """
 """.strip()
 
 
-def _page_shell(*, title: str, body_html: str, include_js: bool = False) -> str:
+def build_theme_boot_js(brand: BrandConfig) -> str:
+    """Render minimal synchronous FOUC-prevention bootstrap script configured from BrandConfig."""
+    cfg_json = json.dumps(
+        {"cookieName": brand.theme_cookie_name, "cookieDomain": brand.theme_cookie_domain},
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).replace("</", "<\\/")
+    return (
+        f"(function(){{var cfg={cfg_json};window.__EVAL_THEME_CFG=cfg;"
+        "var s=null;if(cfg.cookieName){try{"
+        "var re=new RegExp('(?:^|;\\\\s*)'+cfg.cookieName+'=(light|dark|system)(?:;|$)');"
+        "var m=(document.cookie||'').match(re);"
+        "if(m){if(m[1]==='light'||m[1]==='dark'){s=m[1];try{localStorage.setItem('opl-theme',s);}catch(_){}}"
+        "else{try{localStorage.removeItem('opl-theme');}catch(_){}}}"
+        "}catch(_){}}"
+        "if(!s){try{var ls=localStorage.getItem('opl-theme');if(ls==='light'||ls==='dark')s=ls;}catch(_){}}"
+        "var d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;"
+        "var eff=(s==='light'||s==='dark')?s:(d?'dark':'light');"
+        "document.documentElement.dataset.theme=eff;"
+        "var meta=document.querySelector('meta[name=\"color-scheme\"]');"
+        "if(meta){meta.content=(s==='light'||s==='dark')?s:'light dark';}"
+        "})();"
+    )
+
+
+def _icon_svg(icon_key: str, size: int = 16) -> str:
+    path_data = BUILTIN_ICON_PATHS.get(icon_key, BUILTIN_ICON_PATHS["grid"])
+    return (
+        f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" '
+        f'stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" '
+        f'aria-hidden="true">{path_data}</svg>'
+    )
+
+
+def _render_brand_icons(brand: BrandConfig, *, small: bool = False) -> str:
+    size = 22 if small else 26
+    cls_extra = " opl-brand-icon--sm" if small else ""
+    if brand.has_icon_light:
+        dark_src = "/_core/brand/icon-dark.webp" if brand.has_icon_dark else "/_core/brand/icon-light.webp"
+        return (
+            f'<img alt="" class="opl-brand-icon opl-brand-icon--light{cls_extra}" '
+            f'width="{size}" height="{size}" src="/_core/brand/icon-light.webp">'
+            f'<img alt="" class="opl-brand-icon opl-brand-icon--dark{cls_extra}" '
+            f'width="{size}" height="{size}" src="{dark_src}">'
+        )
+    if small:
+        return (
+            '<svg class="opl-brand-icon opl-brand-icon--sm" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">'
+            '<rect width="32" height="32" rx="8" fill="currentColor"/>'
+            '<path d="M9 16.5l4.5 4.5L23 11" stroke="var(--opl-accent-mark)" stroke-width="3" '
+            'fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+        )
+    return DEFAULT_MARK_SVG
+
+
+def _render_theme_toggle_button() -> str:
+    return (
+        '<button type="button" id="eval-theme-toggle" class="opl-theme-btn" '
+        'aria-label="切换浅色或深色外观" title="切换浅色 / 深色外观">'
+        f"{SUN_ICON_SVG}{MOON_ICON_SVG}</button>"
+    )
+
+
+def _render_switcher(brand: BrandConfig) -> str:
+    sw = brand.switcher
+    if not sw:
+        return ""
+    caption = html.escape(str(sw.get("caption") or "应用矩阵"))
+    items_html = []
+    for item in sw.get("items") or []:
+        name = html.escape(str(item.get("name") or ""))
+        desc = html.escape(str(item.get("desc") or ""))
+        href = html.escape(str(item.get("href") or "/"))
+        icon_key = str(item.get("icon") or "grid")
+        items_html.append(
+            f'<a class="opl-switcher__item" href="{href}">'
+            f'<span class="opl-switcher__glyph">{_icon_svg(icon_key, 16)}</span>'
+            f'<span class="opl-switcher__copy">'
+            f'<span class="opl-switcher__name">{name}</span>'
+            f'<span class="opl-switcher__desc">{desc}</span>'
+            f"</span></a>"
+        )
+    foot_links = []
+    for link in sw.get("footer") or []:
+        label = html.escape(str(link.get("label") or ""))
+        href = html.escape(str(link.get("href") or "/"))
+        dot = '<span class="opl-switcher__status-dot" aria-hidden="true"></span>' if link.get("status_dot") else ""
+        foot_links.append(f'<a class="opl-switcher__foot-link" href="{href}">{dot}<span>{label}</span></a>')
+    foot_block = f'<div class="opl-switcher__foot">{"".join(foot_links)}</div>' if foot_links else ""
+    return (
+        '<div class="opl-switcher" data-eval-switcher>'
+        f'<button type="button" class="opl-switcher__btn" aria-haspopup="dialog" aria-expanded="false" '
+        f'aria-label="切换应用" title="切换应用">{NINE_DOT_SVG}</button>'
+        f'<div class="opl-switcher__panel" role="dialog" aria-label="{caption}" hidden>'
+        f'<div class="opl-switcher__caption">{caption}</div>'
+        f'<div class="opl-switcher__grid">{"".join(items_html)}</div>'
+        f"{foot_block}</div></div>"
+    )
+
+
+def _render_portal_header(brand: BrandConfig) -> str:
+    if brand.parent_name:
+        wordmark = (
+            f'<span class="opl-brand-parent">{html.escape(brand.parent_name)}</span>'
+            '<span class="opl-brand-sep" aria-hidden="true">/</span>'
+            f'<span class="opl-brand-product">{html.escape(brand.product_name)}</span>'
+        )
+    else:
+        wordmark = f'<span class="opl-brand-parent">{html.escape(brand.product_name)}</span>'
+
+    nav_links_html = "".join(
+        f'<a class="eval-nav__link" href="{html.escape(link["href"])}">{html.escape(link["label"])}</a>'
+        for link in brand.nav_links
+    )
+    return (
+        '<header class="eval-nav-wrap">'
+        '<nav class="eval-nav" aria-label="全局导航">'
+        '<div class="opl-brand-anchor">'
+        f"{_render_switcher(brand)}"
+        '<a class="opl-brand-lockup" href="/">'
+        f"{_render_brand_icons(brand, small=False)}"
+        f'<span class="opl-brand-wordmark">{wordmark}</span>'
+        "</a></div>"
+        f'<div class="eval-nav__actions">{nav_links_html}{_render_theme_toggle_button()}</div>'
+        "</nav></header>"
+    )
+
+
+def _render_workbench_topbar(
+    brand: BrandConfig,
+    *,
+    title: str,
+    meta_text: str = "",
+    actions_html: str = "",
+    home_href: str = "/",
+) -> str:
+    meta_html = f'<span class="eval-wb-meta">{html.escape(meta_text)}</span>' if meta_text else ""
+    return (
+        '<header class="eval-wb-topbar">'
+        '<div class="eval-wb-topbar__inner">'
+        '<div class="eval-wb-brand">'
+        f'<a class="opl-brand-lockup" href="{html.escape(home_href)}" aria-label="返回评测平台首页" title="返回首页">'
+        f"{_render_brand_icons(brand, small=True)}"
+        "</a>"
+        f'<span class="eval-wb-title">{html.escape(title)}</span>'
+        f"{meta_html}"
+        "</div>"
+        f'<div class="eval-wb-actions">{actions_html}{_render_theme_toggle_button()}</div>'
+        "</div></header>"
+    )
+
+
+def _page_shell(
+    *,
+    title: str,
+    body_html: str,
+    brand: BrandConfig | None = None,
+    description: str = "",
+    canonical_origin: str = "",
+    include_eval_js: bool = False,
+    referrer_policy: str = "no-referrer",
+) -> str:
+    eff_brand = brand or BrandConfig()
     esc_title = html.escape(title)
-    script_tag = '<script src="/_core/static/eval.js" defer></script>' if include_js else ""
+    esc_ref = html.escape(referrer_policy)
+    favicon_href = "/_core/brand/icon-light.webp" if eff_brand.has_icon_light else FAVICON_DATA_URI
+    favicon_type = ' type="image/webp"' if eff_brand.has_icon_light else ""
+    apple_icon_tag = (
+        '\n  <link rel="apple-touch-icon" sizes="180x180" href="/_core/brand/apple-touch-icon.png">'
+        if eff_brand.has_apple_touch_icon
+        else ""
+    )
+    meta_desc = f'\n  <meta name="description" content="{html.escape(description)}">' if description else ""
+    og_tags = ""
+    if eff_brand.has_og_card and canonical_origin:
+        origin_clean = canonical_origin.rstrip("/")
+        og_tags = (
+            f'\n  <meta property="og:type" content="website">'
+            f'\n  <meta property="og:title" content="{esc_title}">'
+            + (f'\n  <meta property="og:description" content="{html.escape(description)}">' if description else "")
+            + f'\n  <meta property="og:url" content="{html.escape(origin_clean)}/">'
+            f'\n  <meta property="og:image" content="{html.escape(origin_clean)}/_core/brand/og-card.png">'
+            f'\n  <meta property="og:image:width" content="1200">'
+            f'\n  <meta property="og:image:height" content="630">'
+            f'\n  <meta name="twitter:card" content="summary_large_image">'
+            f'\n  <meta name="twitter:image" content="{html.escape(origin_clean)}/_core/brand/og-card.png">'
+        )
+    eval_script = '<script src="/_core/static/eval.js" defer></script>' if include_eval_js else ""
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="referrer" content="no-referrer">
-  <title>{esc_title}</title>
-  <link rel="icon" href="{FAVICON_DATA_URI}">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="{esc_ref}">
+  <title>{esc_title}</title>{meta_desc}{og_tags}
+  <link rel="icon"{favicon_type} href="{favicon_href}">{apple_icon_tag}
+  <script src="/_core/static/theme-boot.js"></script>
   <link rel="stylesheet" href="/_core/static/eval.css">
 </head>
 <body>
 {body_html}
-{script_tag}
+<script src="/_core/static/chrome.js" defer></script>
+{eval_script}
 </body>
 </html>
 """
 
 
-def render_root_portal(public_projects: list[dict[str, Any]]) -> str:
-    if public_projects:
+def render_root_portal(
+    public_projects: list[dict[str, Any]],
+    *,
+    brand: BrandConfig | None = None,
+    canonical_origin: str = "",
+) -> str:
+    eff_brand = brand or BrandConfig()
+    if len(public_projects) == 1:
+        p = public_projects[0]
+        slug = html.escape(str(p["slug"]))
+        title = html.escape(str(p.get("title") or p["slug"]))
+        track_label = "问卷盲评" if p.get("track") == "survey" else "定制交互"
+        expires = html.escape(str(p.get("expires_on") or ""))
+        meta_parts = [f'<span class="meta-item">{track_label}</span>', f'<span class="meta-item">路径 <code>/{slug}/</code></span>']
+        if expires:
+            meta_parts.append(f'<span class="meta-item">有效期至 {expires}</span>')
+        projects_html = (
+            '<article class="project-card project-card--featured project-card--solo">'
+            '<div class="project-card__lead">'
+            f'<span class="eval-glyph eval-glyph--lg eval-glyph--accent">{_icon_svg("check", 20)}</span>'
+            '<div class="project-card__body">'
+            f'<h3 class="project-card__title">{title}</h3>'
+            f'<p class="project-card__meta">{"".join(meta_parts)}</p>'
+            "</div></div>"
+            f'<div class="project-card__action"><a class="btn btn--cta btn--lg" href="/{slug}/">'
+            f"<span>进入评测</span>{ARROW_RIGHT_SVG}</a></div>"
+            "</article>"
+        )
+    elif len(public_projects) > 1:
         cards = []
-        for p in public_projects:
+        for idx, p in enumerate(public_projects):
             slug = html.escape(str(p["slug"]))
             title = html.escape(str(p.get("title") or p["slug"]))
-            track_badge = "问卷盲评 (Track A)" if p.get("track") == "survey" else "定制交互 (Track B)"
+            track_label = "问卷盲评" if p.get("track") == "survey" else "定制交互"
             expires = html.escape(str(p.get("expires_on") or ""))
+            meta_parts = [f'<span class="meta-item">{track_label}</span>', f'<span class="meta-item">路径 <code>/{slug}/</code></span>']
+            if expires:
+                meta_parts.append(f'<span class="meta-item">有效期至 {expires}</span>')
+            featured_cls = " project-card--featured" if idx == 0 else ""
+            glyph_cls = "eval-glyph eval-glyph--accent" if idx == 0 else "eval-glyph"
             cards.append(
-                f"""
-                <div class="card" style="margin-bottom:0;display:flex;flex-direction:column;justify-content:space-between">
-                  <div>
-                    <div style="margin-bottom:8px"><span class="badge">{html.escape(track_badge)}</span></div>
-                    <h2>{title}</h2>
-                    <p class="muted">路径入口：<code>/{slug}/</code> · 有效期至 {expires}</p>
-                  </div>
-                  <div style="margin-top:12px">
-                    <a class="btn" href="/{slug}/">进入评测项目</a>
-                  </div>
-                </div>
-                """
+                f'<article class="project-card{featured_cls}">'
+                '<div class="project-card__lead">'
+                f'<span class="{glyph_cls}">{_icon_svg("check", 18)}</span>'
+                '<div class="project-card__body">'
+                f'<h3 class="project-card__title">{title}</h3>'
+                f'<p class="project-card__meta">{"".join(meta_parts)}</p>'
+                "</div></div>"
+                '<div class="project-card__foot">'
+                f'<span class="muted">{track_label}</span>'
+                f'<a class="btn btn--cta btn--sm" href="/{slug}/"><span>进入评测</span>{ARROW_RIGHT_SVG}</a>'
+                "</div></article>"
             )
-        list_html = f'<div class="grid-cards">{"".join(cards)}</div>'
+        projects_html = f'<div class="projects-grid">{"".join(cards)}</div>'
     else:
-        list_html = (
-            '<div class="card"><p class="muted" style="margin:0">'
-            "当前无公开列出的评测项目。受邀临床专家请直接通过项目负责人发送的专属邀请链接访问。"
-            "</p></div>"
+        projects_html = (
+            '<div class="empty-card">'
+            "<h3>当前暂无公开列出的评测项目</h3>"
+            "<p>私密研究课题默认不对外展示。受邀临床专家请直接点击项目负责人发送的专属邀请链接进入对应评测工作台。</p>"
+            "</div>"
         )
 
-    brand_badge = html.escape(os.environ.get("EVAL_BRAND_BADGE", "Clinical AI Lab").strip() or "Clinical AI Lab")
+    footer_links_html = "".join(
+        f'<a href="{html.escape(link["href"])}">{html.escape(link["label"])}</a>'
+        for link in eff_brand.footer_links
+    )
+    footer_brand_html = f"<strong>{html.escape(eff_brand.footer_brand)}</strong>"
+    if eff_brand.footer_note:
+        footer_brand_html += f'<span>·</span><span>{html.escape(eff_brand.footer_note)}</span>'
+
+    page_title = (
+        f"{eff_brand.product_name} · {eff_brand.parent_name}"
+        if eff_brand.parent_name
+        else eff_brand.portal_title
+    )
     body = f"""
-    <div class="container">
-      <header class="topbar">
-        <div class="brand">
-          <span>OPL Eval 临床 AI 专家评测平台</span>
-          <span class="badge">{brand_badge}</span>
+    <div class="eval-page--portal">
+      {_render_portal_header(eff_brand)}
+      <main class="eval-main">
+        <section aria-labelledby="hero-heading" class="eval-hero">
+          <h1 class="eval-hero__title" id="hero-heading">{html.escape(eff_brand.portal_title)}</h1>
+          <p class="eval-hero__lede">{html.escape(eff_brand.portal_subtitle)}</p>
+        </section>
+
+        <section aria-labelledby="projects-heading" class="eval-section">
+          <div class="section-head">
+            <h2 id="projects-heading">公开评测项目</h2>
+            <p class="section-head__note">仅展示公开示例，受邀研究项目经专属链接进入</p>
+          </div>
+          {projects_html}
+        </section>
+
+        <section aria-labelledby="pillars-heading" class="eval-section">
+          <div class="section-head">
+            <h2 id="pillars-heading">评审机制与安全保障</h2>
+            <p class="section-head__note">专为临床专家盲评设计</p>
+          </div>
+          <div class="pillars-grid">
+            <article class="pillar-card">
+              <div class="pillar-card__head">
+                <span class="eval-glyph">{_icon_svg("key", 18)}</span>
+                <h3>受邀专家免注册直达</h3>
+              </div>
+              <p>专属邀请链接自动清洗地址栏并下发受限会话，手机微信与桌面端均可随时中断续评。</p>
+            </article>
+            <article class="pillar-card">
+              <div class="pillar-card__head">
+                <span class="eval-glyph">{_icon_svg("layers", 18)}</span>
+                <h3>双盲对照与项目隔离</h3>
+              </div>
+              <p>候选方案按确定性密码学规则独立随机排序，各课题账号、Cookie 与数据目录彼此隔离。</p>
+            </article>
+            <article class="pillar-card">
+              <div class="pillar-card__head">
+                <span class="eval-glyph">{_icon_svg("shield", 18)}</span>
+                <h3>去标识化与质控导出</h3>
+              </div>
+              <p>严禁患者可识别信息入库，自动统计页面有效阅读耗时并支持标准化揭盲结果导出。</p>
+            </article>
+          </div>
+        </section>
+      </main>
+      <footer class="eval-footer">
+        <div class="eval-footer__inner">
+          <div class="eval-footer__brand">{footer_brand_html}</div>
+          <div class="eval-footer__links">{footer_links_html}</div>
         </div>
-        <div class="muted">去标识化盲评基座</div>
-      </header>
-      <div class="card">
-        <h1>公开评测项目导航</h1>
-        <p class="muted" style="margin-bottom:0">
-          未公开私密研究项目默认隐藏防枚举；受邀评审专家请使用专属 Magic Link 或项目短口令进入对应子路径。
-        </p>
-      </div>
-      {list_html}
+      </footer>
     </div>
     """
-    return _page_shell(title="OPL Eval · 临床 AI 专家评测平台", body_html=body, include_js=False)
+    return _page_shell(
+        title=page_title,
+        body_html=body,
+        brand=eff_brand,
+        description=eff_brand.portal_subtitle,
+        canonical_origin=canonical_origin,
+        include_eval_js=False,
+        referrer_policy="strict-origin",
+    )
 
 
-def render_project_login(slug: str, title: str, description: str, error_msg: str = "") -> str:
+def render_project_login(
+    slug: str,
+    title: str,
+    description: str,
+    error_msg: str = "",
+    *,
+    brand: BrandConfig | None = None,
+) -> str:
+    eff_brand = brand or BrandConfig()
     boot_json = json.dumps({"slug": slug}, ensure_ascii=False)
     err_block = (
         f'<div id="login-msg" class="status-msg err">{html.escape(error_msg)}</div>'
         if error_msg
         else '<div id="login-msg" class="status-msg"></div>'
     )
-    desc_html = f'<p class="muted">{html.escape(description)}</p>' if description else ""
+    desc_html = f'<p class="muted" style="margin:0">{html.escape(description)}</p>' if description else ""
     body = f"""
-    <div class="container" style="max-width:540px">
-      <header class="topbar">
-        <div class="brand">
-          <span>{html.escape(title)}</span>
-          <span class="badge">/{html.escape(slug)}/</span>
-        </div>
-      </header>
-      <div class="card">
-        <h1>受邀专家登录</h1>
-        {desc_html}
-        <p class="muted">请点击项目负责人发送的专属 Magic Link 直接进入，或在下方输入项目短口令：</p>
-        <form id="eval-login-form">
-          <div style="margin:14px 0">
-            <input id="short-code-input" type="password" autocomplete="one-time-code" placeholder="例如 R01-8F3A2C">
+    <div class="eval-page--workbench">
+      {_render_workbench_topbar(eff_brand, title=title, meta_text=f"/{slug}/")}
+      <main class="auth-wrap">
+        <section class="auth-card" aria-labelledby="login-heading">
+          <div class="auth-card__head">
+            <span class="eval-glyph eval-glyph--lg eval-glyph--accent">{_icon_svg("key", 20)}</span>
+            <h1 id="login-heading">受邀专家登录</h1>
+            {desc_html}
           </div>
-          <button type="submit" class="btn" style="width:100%">进入盲评工作台</button>
-          {err_block}
-        </form>
-      </div>
+          <p class="muted" style="margin:0 0 18px">请通过专属邀请链接直接进入，或输入项目短口令：</p>
+          <form id="eval-login-form">
+            <label class="field-label" for="short-code-input">项目专属短口令</label>
+            <input id="short-code-input" type="password" autocomplete="one-time-code" placeholder="例如 R01-8F3A2C">
+            <div style="margin-top:16px">
+              <button type="submit" class="btn btn--cta btn--lg" style="width:100%">进入盲评工作台</button>
+            </div>
+            {err_block}
+          </form>
+        </section>
+      </main>
     </div>
     <script id="eval-boot-config" type="application/json">{boot_json}</script>
     """
-    return _page_shell(title=f"{title} · 专家登录", body_html=body, include_js=True)
+    return _page_shell(
+        title=f"{title} · 专家登录",
+        body_html=body,
+        brand=eff_brand,
+        include_eval_js=True,
+    )
 
 
-def render_project_workspace(slug: str, title: str, rater_anon_id: str, initial_case_id: str | None = None) -> str:
+def render_project_workspace(
+    slug: str,
+    title: str,
+    rater_anon_id: str,
+    initial_case_id: str | None = None,
+    *,
+    brand: BrandConfig | None = None,
+) -> str:
+    eff_brand = brand or BrandConfig()
     boot_obj: dict[str, Any] = {"slug": slug}
     if initial_case_id:
         boot_obj["initial_case_id"] = initial_case_id
     boot_json = json.dumps(boot_obj, ensure_ascii=False)
+    logout_btn = '<button id="logout-btn" type="button" class="btn btn--sm btn--outline">退出登录</button>'
     body = f"""
-    <div class="container">
-      <header class="topbar">
-        <div class="brand">
-          <span>{html.escape(title)}</span>
-          <span class="badge">专家 {html.escape(rater_anon_id)}</span>
-        </div>
-        <button id="logout-btn" type="button" class="btn btn-secondary" style="min-height:36px;padding:6px 12px">退出登录</button>
-      </header>
-      <main id="eval-workspace">
+    <div class="eval-page--workbench">
+      {_render_workbench_topbar(eff_brand, title=title, meta_text=f"专家 {rater_anon_id}", actions_html=logout_btn)}
+      <main id="eval-workspace" class="wb-container">
         <div class="card"><p class="muted" style="margin:0">正在加载评测病例与历史进度...</p></div>
       </main>
     </div>
     <script id="eval-boot-config" type="application/json">{boot_json}</script>
     """
-    return _page_shell(title=f"{title} · 盲评工作台", body_html=body, include_js=True)
+    return _page_shell(
+        title=f"{title} · 盲评工作台",
+        body_html=body,
+        brand=eff_brand,
+        include_eval_js=True,
+    )
 
 
 def render_admin_page(
@@ -865,27 +2869,38 @@ def render_admin_page(
     rubric_version: str,
     authenticated: bool,
     progress_rows: list[dict[str, Any]] | None = None,
+    brand: BrandConfig | None = None,
 ) -> str:
+    eff_brand = brand or BrandConfig()
     esc_slug = html.escape(slug)
     if not authenticated:
         body = f"""
-        <div class="container" style="max-width:520px">
-          <header class="topbar">
-            <div class="brand"><span>{html.escape(title)} · 管理端</span></div>
-          </header>
-          <form method="post" action="/{esc_slug}/admin/login" class="card">
-            <h1>项目管理鉴权</h1>
-            <p class="muted">请输入项目级 Admin Token 查看专家完成度并导出揭盲结果：</p>
-            <div style="margin:12px 0">
-              <input type="password" name="admin_token" required placeholder="Admin Token">
-            </div>
-            <button type="submit" class="btn" style="width:100%">登录管理台</button>
-          </form>
+        <div class="eval-page--workbench">
+          {_render_workbench_topbar(eff_brand, title=f"{title} · 管理端", meta_text=f"/{slug}/admin/")}
+          <main class="auth-wrap">
+            <form method="post" action="/{esc_slug}/admin/login" class="auth-card">
+              <div class="auth-card__head">
+                <span class="eval-glyph eval-glyph--lg">{_icon_svg("shield", 20)}</span>
+                <h1>项目管理鉴权</h1>
+                <p class="muted" style="margin:0">请输入项目级 Admin Token 查看专家完成度并导出揭盲结果。</p>
+              </div>
+              <label class="field-label" for="admin-token-input">Admin Token</label>
+              <input id="admin-token-input" type="password" name="admin_token" required placeholder="输入项目管理员令牌">
+              <div style="margin-top:16px">
+                <button type="submit" class="btn btn--cta btn--lg" style="width:100%">登录管理台</button>
+              </div>
+            </form>
+          </main>
         </div>
         """
-        return _page_shell(title=f"{title} · 管理登录", body_html=body, include_js=False)
+        return _page_shell(title=f"{title} · 管理登录", body_html=body, brand=eff_brand, include_eval_js=False)
 
     rows = progress_rows or []
+    rater_count = len(rows)
+    completed_sum = sum(int(r.get("completed_count") or 0) for r in rows)
+    total_possible = sum(int(r.get("total_cases") or 0) for r in rows)
+    avg_rate = f"{round((completed_sum / total_possible) * 100)}%" if total_possible > 0 else "0%"
+
     trs = []
     for r in rows:
         missing_txt = ", ".join(r["missing_case_ids"][:6])
@@ -899,45 +2914,92 @@ def render_admin_page(
             f"<td>{r['completed_count']} / {r['total_cases']}</td>"
             f"<td>{round(r['total_duration_ms'] / 1000.0, 1)}s</td>"
             f"<td><code>{html.escape(r['short_code'])}</code></td>"
-            f"<td class='muted'>{html.escape(missing_txt or '全部完成')}</td>"
+            f"<td class='muted missing-cases' title='{html.escape(missing_txt or '全部完成')}'>{html.escape(missing_txt or '全部完成')}</td>"
             f"</tr>"
         )
     table_body = "".join(trs) or "<tr><td colspan='7' class='muted'>尚未导入受邀专家名单（raters.csv）。</td></tr>"
 
+    actions = (
+        f'<a class="btn btn--sm btn--cta" href="/{esc_slug}/admin/export.jsonl">导出 L2 JSONL</a>'
+        f'<a class="btn btn--sm btn--outline" href="/{esc_slug}/admin/export.csv">导出揭盲 CSV</a>'
+        f'<form method="post" action="/{esc_slug}/admin/logout" style="margin:0">'
+        '<button type="submit" class="btn btn--sm btn--outline">退出管理台</button></form>'
+    )
     body = f"""
-    <div class="container">
-      <header class="topbar">
-        <div class="brand">
-          <span>{html.escape(title)} · 项目管理后台</span>
-          <span class="badge">量表 {html.escape(rubric_version)}</span>
+    <div class="eval-page--workbench">
+      {_render_workbench_topbar(eff_brand, title=title, meta_text=f"管理后台 · 量表 {rubric_version}", actions_html=actions)}
+      <main class="wb-container">
+        <div class="admin-stats">
+          <div class="stat-card">
+            <div class="stat-card__label">受邀专家人数</div>
+            <div class="stat-card__value">{rater_count}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card__label">累计已评病例</div>
+            <div class="stat-card__value">{completed_sum}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card__label">平均完成率</div>
+            <div class="stat-card__value">{avg_rate}</div>
+          </div>
         </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-          <a class="btn" href="/{esc_slug}/admin/export.jsonl">导出 L2 eval-export.jsonl</a>
-          <a class="btn btn-secondary" href="/{esc_slug}/admin/export.csv">导出揭盲 CSV</a>
-          <form method="post" action="/{esc_slug}/admin/logout" style="margin:0"><button type="submit" class="btn btn-secondary">退出管理台</button></form>
+        <div class="card">
+          <h2>专家评分进度与质控</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>匿名编号</th><th>姓名（仅管理可见）</th><th>单位</th><th>完成进度</th><th>累计有效耗时</th><th>短口令</th><th>缺漏病例</th>
+                </tr>
+              </thead>
+              <tbody>{table_body}</tbody>
+            </table>
+          </div>
         </div>
-      </header>
-      <div class="card">
-        <h2>专家评分进度与质控</h2>
-        <div style="overflow-x:auto">
-          <table>
-            <thead>
-              <tr>
-                <th>匿名编号</th><th>姓名(仅管理可见)</th><th>单位</th><th>完成进度</th><th>累计有效耗时</th><th>短口令</th><th>缺漏病例</th>
-              </tr>
-            </thead>
-            <tbody>{table_body}</tbody>
-          </table>
-        </div>
-      </div>
-      <form method="post" action="/{esc_slug}/admin/raters/import-form" class="card">
-        <h2>导入受邀专家名单（raters.csv）</h2>
-        <p class="muted">字段格式：<code>rater_anon_id,display_name,affiliation,group,email</code>（严禁提交至公开 Git 仓库）。导入后将生成一次性 Magic Link。</p>
-        <textarea name="csv_text" placeholder="rater_anon_id,display_name,affiliation,group,email&#10;R01,张医生,示范医院,senior,doc1@example.org"></textarea>
-        <div style="margin-top:12px">
-          <button type="submit" class="btn">导入并签发 Magic Link</button>
-        </div>
-      </form>
+        <form method="post" action="/{esc_slug}/admin/raters/import-form" class="card">
+          <h2>导入受邀专家名单（raters.csv）</h2>
+          <p class="muted" style="margin:0 0 12px">字段格式：<code>rater_anon_id,display_name,affiliation,group,email</code>（严禁提交至公开 Git 仓库）。导入后将签发一次性邀请链接。</p>
+          <textarea name="csv_text" placeholder="rater_anon_id,display_name,affiliation,group,email&#10;R01,张医生,示范医院,senior,doc1@example.org"></textarea>
+          <div style="margin-top:14px">
+            <button type="submit" class="btn btn--cta">导入并签发邀请链接</button>
+          </div>
+        </form>
+      </main>
     </div>
     """
-    return _page_shell(title=f"{title} · 管理后台", body_html=body, include_js=False)
+    return _page_shell(title=f"{title} · 管理后台", body_html=body, brand=eff_brand, include_eval_js=False)
+
+
+def render_admin_import_result(
+    *,
+    slug: str,
+    title: str,
+    issued: list[dict[str, str]],
+    origin: str,
+    brand: BrandConfig | None = None,
+) -> str:
+    eff_brand = brand or BrandConfig()
+    esc_slug = html.escape(slug)
+    lines = []
+    for item in issued:
+        tok = item["magic_token"]
+        link = f"{origin.rstrip('/')}/{slug}/?t={tok}" if not tok.startswith("(") else tok
+        lines.append(
+            f"<li><code>{html.escape(item['rater_anon_id'])}</code> · "
+            f"短口令 <code>{html.escape(item['short_code'])}</code> · "
+            f"链接 <code>{html.escape(link)}</code></li>"
+        )
+    body = f"""
+    <div class="eval-page--workbench">
+      {_render_workbench_topbar(eff_brand, title=title, meta_text="专家名单导入结果")}
+      <main class="wb-container">
+        <div class="card">
+          <h2>已导入 {len(issued)} 位专家</h2>
+          <p class="muted" style="margin:0">请立即离线保存以下专属邀请链接与短口令，刷新页面后将不再显示明文令牌。</p>
+          <ul class="import-list">{"".join(lines)}</ul>
+          <a class="btn btn--cta" href="/{esc_slug}/admin/">返回管理后台</a>
+        </div>
+      </main>
+    </div>
+    """
+    return _page_shell(title=f"{title} · 导入结果", body_html=body, brand=eff_brand, include_eval_js=False)

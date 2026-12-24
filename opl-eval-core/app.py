@@ -15,6 +15,7 @@ from typing import Any
 from fastapi import FastAPI, Form, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
+from opl_eval_core.branding import load_brand_config, resolve_brand_asset
 from opl_eval_core.db import ProjectDBPool
 from opl_eval_core.markdown_safe import render_safe_markdown
 from opl_eval_core.media import resolve_project_media_items
@@ -29,8 +30,11 @@ from opl_eval_core.models import (
     validate_slug,
 )
 from opl_eval_core.templates import (
+    CHROME_JS,
     CORE_CSS,
     CORE_JS,
+    build_theme_boot_js,
+    render_admin_import_result,
     render_admin_page,
     render_project_login,
     render_project_workspace,
@@ -72,6 +76,7 @@ def create_app(
     admin_tokens_dir: pathlib.Path | None = None,
     tokens_dir: pathlib.Path | None = None,
     core_capabilities_dir: pathlib.Path | None = None,
+    brand_dir: pathlib.Path | None = None,
     public_origin: str | None = None,
     cookie_secure: bool | None = None,
 ) -> FastAPI:
@@ -83,6 +88,7 @@ def create_app(
     eff_core_caps_dir = core_capabilities_dir or pathlib.Path(
         os.environ.get("EVAL_CORE_CAPABILITIES_DIR", "/etc/opl-eval/core-capabilities")
     )
+    eff_brand_dir = brand_dir or pathlib.Path(os.environ.get("EVAL_BRAND_DIR", "/etc/opl-eval/brand"))
     default_origin = "https://" + "eval.example.org"
     eff_origin = (public_origin or os.environ.get("EVAL_PUBLIC_ORIGIN", default_origin)).rstrip("/")
     if cookie_secure is None:
@@ -189,6 +195,9 @@ def create_app(
     # Root Portal & Core Static
     # ========================
 
+    def _load_brand():
+        return load_brand_config(eff_brand_dir, cache=cache)
+
     @app.get("/", response_class=HTMLResponse)
     async def root_portal() -> Response:
         reg = _load_registry()
@@ -199,7 +208,11 @@ def create_app(
         ]
         public_projects.sort(key=lambda item: str(item.get("slug", "")))
         return HTMLResponse(
-            content=render_root_portal(public_projects),
+            content=render_root_portal(
+                public_projects,
+                brand=_load_brand(),
+                canonical_origin=eff_origin,
+            ),
             headers={"Cache-Control": "no-cache", "Referrer-Policy": "strict-origin"},
         )
 
@@ -229,6 +242,34 @@ def create_app(
             content=CORE_JS,
             media_type="application/javascript; charset=utf-8",
             headers={"Cache-Control": "public, max-age=300"},
+        )
+
+    @app.get("/_core/static/theme-boot.js")
+    async def core_theme_boot_js() -> Response:
+        return Response(
+            content=build_theme_boot_js(_load_brand()),
+            media_type="application/javascript; charset=utf-8",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    @app.get("/_core/static/chrome.js")
+    async def core_chrome_js() -> Response:
+        return Response(
+            content=CHROME_JS,
+            media_type="application/javascript; charset=utf-8",
+            headers={"Cache-Control": "public, max-age=300"},
+        )
+
+    @app.get("/_core/brand/{filename}")
+    async def core_brand_asset(filename: str) -> Response:
+        resolved = resolve_brand_asset(eff_brand_dir, filename)
+        if resolved is None:
+            raise HTTPException(status_code=404, detail="Brand asset not found")
+        asset_path, media_type = resolved
+        return Response(
+            content=asset_path.read_bytes(),
+            media_type=media_type,
+            headers={"Cache-Control": "public, max-age=3600"},
         )
 
     # ========================
@@ -267,7 +308,11 @@ def create_app(
             if auth_res is None:
                 return HTMLResponse(
                     content=render_project_login(
-                        slug, title, rubric.get("description", ""), error_msg="邀请链接无效或已过期，请联系项目负责人。"
+                        slug,
+                        title,
+                        rubric.get("description", ""),
+                        error_msg="邀请链接无效或已过期，请联系项目负责人。",
+                        brand=_load_brand(),
                     ),
                     status_code=401,
                     headers={"Referrer-Policy": "no-referrer", "Cache-Control": "no-store"},
@@ -284,11 +329,11 @@ def create_app(
         session = pdb.verify_session(request.cookies.get(_rater_cookie_name(slug)))
         if session is None:
             return HTMLResponse(
-                content=render_project_login(slug, title, rubric.get("description", "")),
+                content=render_project_login(slug, title, rubric.get("description", ""), brand=_load_brand()),
                 headers={"Referrer-Policy": "no-referrer", "Cache-Control": "no-store"},
             )
         return HTMLResponse(
-            content=render_project_workspace(slug, title, session["rater_anon_id"]),
+            content=render_project_workspace(slug, title, session["rater_anon_id"], brand=_load_brand()),
             headers={"Referrer-Policy": "no-referrer", "Cache-Control": "no-store"},
         )
 
@@ -302,11 +347,17 @@ def create_app(
         session = db_pool.get(slug).verify_session(request.cookies.get(_rater_cookie_name(slug)))
         if session is None:
             return HTMLResponse(
-                content=render_project_login(slug, title, rubric.get("description", "")),
+                content=render_project_login(slug, title, rubric.get("description", ""), brand=_load_brand()),
                 headers={"Referrer-Policy": "no-referrer", "Cache-Control": "no-store"},
             )
         return HTMLResponse(
-            content=render_project_workspace(slug, title, session["rater_anon_id"], initial_case_id=case_id),
+            content=render_project_workspace(
+                slug,
+                title,
+                session["rater_anon_id"],
+                initial_case_id=case_id,
+                brand=_load_brand(),
+            ),
             headers={"Referrer-Policy": "no-referrer", "Cache-Control": "no-store"},
         )
 
@@ -480,6 +531,7 @@ def create_app(
                     title=title,
                     rubric_version=rubric["rubric_version"],
                     authenticated=False,
+                    brand=_load_brand(),
                 ),
                 headers={"Cache-Control": "no-store"},
             )
@@ -491,6 +543,7 @@ def create_app(
                 rubric_version=rubric["rubric_version"],
                 authenticated=True,
                 progress_rows=progress,
+                brand=_load_brand(),
             ),
             headers={"Cache-Control": "no-store"},
         )
@@ -553,25 +606,20 @@ def create_app(
 
     @app.post("/{slug}/admin/raters/import-form", response_class=HTMLResponse)
     async def admin_form_import_raters(slug: str, request: Request, csv_text: str = Form(...)) -> Response:
-        _require_survey_project(slug)
+        proj = _require_survey_project(slug)
         _require_admin(request, slug)
+        rubric, _ = _load_project_spec(slug)
+        title = rubric.get("title") or proj.get("title") or slug
         try:
             issued = db_pool.get(slug).import_raters_csv(csv_text, rotate_existing_tokens=False)
         except ValidationError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        lines = []
-        for item in issued:
-            tok = item["magic_token"]
-            link = f"{eff_origin}/{slug}/?t={tok}" if not tok.startswith("(") else tok
-            lines.append(
-                f"<li><code>{html.escape(item['rater_anon_id'])}</code> · 短口令 <code>{html.escape(item['short_code'])}</code> · 链接 <code>{html.escape(link)}</code></li>"
-            )
-        html_out = (
-            f"<!DOCTYPE html><html lang='zh-CN'><head><meta charset='utf-8'><meta name='referrer' content='no-referrer'>"
-            f"<link rel='stylesheet' href='/_core/static/eval.css'></head><body><div class='container'><div class='card'>"
-            f"<h2>已导入 {len(issued)} 位专家（请立即离线保存邀请链接，刷新后不再显示明文令牌）</h2>"
-            f"<ul>{''.join(lines)}</ul><p><a class='btn' href='/{html.escape(slug)}/admin/'>返回管理后台</a></p>"
-            f"</div></div></body></html>"
+        html_out = render_admin_import_result(
+            slug=slug,
+            title=title,
+            issued=issued,
+            origin=eff_origin,
+            brand=_load_brand(),
         )
         return HTMLResponse(content=html_out, headers={"Cache-Control": "no-store"})
 
