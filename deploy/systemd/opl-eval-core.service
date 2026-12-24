@@ -21,6 +21,7 @@ ExecStart=/usr/bin/docker run -d --restart=unless-stopped --name opl-eval-core \
   -v /etc/opl-eval/registry.json:/etc/opl-eval/registry.json:ro \
   -v /etc/opl-eval/admin-tokens:/etc/opl-eval/admin-tokens:ro \
   -v /etc/opl-eval/core-capabilities:/etc/opl-eval/core-capabilities:ro \
+  -v /etc/opl-eval/brand:/etc/opl-eval/brand:ro \
   -v /srv/opl-eval/data:/srv/opl-eval/data \
   --env-file /etc/opl-eval/core.env \
   ${EVAL_CORE_IMAGE}
