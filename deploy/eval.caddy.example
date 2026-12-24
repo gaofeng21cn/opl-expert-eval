@@ -1,0 +1,34 @@
+# /etc/caddy/sites.d/eval.caddy.example — Declarative Caddy v2 site block for OPL Eval
+# Full subpath pass-through (zero prefix stripping); project routes are imported from /etc/opl-eval/routes.d/*.caddy.
+
+eval.example.org {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+
+	@ops path /_ops/*
+	handle @ops {
+		request_body {
+			max_size 16MB
+		}
+		reverse_proxy 127.0.0.1:8801
+	}
+
+	@core_root path / /healthz /favicon.ico /_core/*
+	handle @core_root {
+		request_body {
+			max_size 4MB
+		}
+		reverse_proxy 127.0.0.1:8800
+	}
+
+	import /etc/opl-eval/routes.d/*.caddy
+
+	handle {
+		respond "404 Not Found" 404
+	}
+}

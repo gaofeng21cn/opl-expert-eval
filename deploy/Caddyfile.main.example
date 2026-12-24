@@ -1,0 +1,3 @@
+# /etc/caddy/Caddyfile — Modular multi-site root loader
+# Place per-domain site blocks (such as eval.caddy) under /etc/caddy/sites.d/*.caddy.
+import /etc/caddy/sites.d/*.caddy

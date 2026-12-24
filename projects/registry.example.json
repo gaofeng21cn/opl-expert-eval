@@ -1,0 +1,41 @@
+{
+  "schema": "opl_eval_registry.v1",
+  "projects": [
+    {
+      "slug": "sample-survey",
+      "title": "Clinical Follow-Up Recommendation Blind Survey (Track A Example)",
+      "track": "survey",
+      "owner_github": "researcher-a",
+      "owner_email": "researcher-a@example.org",
+      "repo": "example-org/eval-sample-survey",
+      "allowed_image": null,
+      "port": null,
+      "mem_limit": null,
+      "cpus": null,
+      "capabilities": [],
+      "public_listing": true,
+      "deidentified_confirmed": true,
+      "status": "active",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-03-24"
+    },
+    {
+      "slug": "sample-app",
+      "title": "Multimodal Clinical Reader Comparison (Track B Example)",
+      "track": "app",
+      "owner_github": "researcher-b",
+      "owner_email": "researcher-b@example.org",
+      "repo": "example-org/eval-sample-app",
+      "allowed_image": "ghcr.io/example-org/eval-sample-app",
+      "port": 18101,
+      "mem_limit": "256m",
+      "cpus": "0.5",
+      "capabilities": [],
+      "public_listing": false,
+      "deidentified_confirmed": true,
+      "status": "active",
+      "created_on": "2026-12-24",
+      "expires_on": "2027-03-24"
+    }
+  ]
+}

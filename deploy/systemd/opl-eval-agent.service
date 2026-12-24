@@ -1,0 +1,19 @@
+[Unit]
+Description=OPL Eval Restricted Deployment & Config Sync Agent
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/opl-eval/agent.env
+ExecStart=/usr/bin/python3 /opt/opl-eval/engine/opl-eval-agent/agent.py --host 127.0.0.1 --port 8801 --deploy-tokens-dir /etc/opl-eval/deploy-tokens
+Restart=always
+RestartSec=2
+OOMScoreAdjust=-300
+MemoryHigh=48M
+MemoryMax=64M
+NoNewPrivileges=yes
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

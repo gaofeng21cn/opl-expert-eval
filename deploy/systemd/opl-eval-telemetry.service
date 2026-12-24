@@ -1,0 +1,9 @@
+[Unit]
+Description=OPL Eval 5-Minute Host & Project Health Telemetry Pusher
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/opl-eval/telemetry.env
+ExecStart=/usr/bin/python3 /opt/opl-eval/opl-eval-telemetry.py
+TimeoutStartSec=30

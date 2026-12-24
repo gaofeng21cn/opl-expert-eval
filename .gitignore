@@ -1,0 +1,24 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+*.egg-info/
+dist/
+build/
+.DS_Store
+# Strict security & PHI redlines: never commit real rater lists, tokens, keys, or SQLite files
+raters.csv
+*raters*.csv
+!raters.example.csv
+*.token
+*.key
+*.pem
+*.enc
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+.env
+*.env
+!*.env.example

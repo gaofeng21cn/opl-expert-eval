@@ -1,0 +1,29 @@
+[Unit]
+Description=OPL Eval Core Shared Survey Engine (Track A Container)
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=-/etc/opl-eval/core.env
+ExecStartPre=-/usr/bin/docker rm -f opl-eval-core
+ExecStart=/usr/bin/docker run -d --restart=unless-stopped --name opl-eval-core \
+  --oom-score-adj=-100 \
+  --memory=256m \
+  --cpus=0.5 \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges \
+  --log-driver=json-file \
+  --log-opt=max-size=10m \
+  --log-opt=max-file=3 \
+  -p 127.0.0.1:8800:8000 \
+  -v /etc/opl-eval/registry.json:/etc/opl-eval/registry.json:ro \
+  -v /etc/opl-eval/admin-tokens:/etc/opl-eval/admin-tokens:ro \
+  -v /srv/opl-eval/data:/srv/opl-eval/data \
+  --env-file /etc/opl-eval/core.env \
+  ${EVAL_CORE_IMAGE}
+ExecStop=/usr/bin/docker rm -f opl-eval-core
+
+[Install]
+WantedBy=multi-user.target
