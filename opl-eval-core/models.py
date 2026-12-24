@@ -168,6 +168,33 @@ def parse_and_validate_rubric(yaml_text: str) -> dict[str, Any]:
     }
 
 
+def _validate_media_keys(raw_keys: Any, ctx_label: str) -> list[str]:
+    if raw_keys is None:
+        return []
+    if not isinstance(raw_keys, list) or any(not isinstance(k, str) for k in raw_keys):
+        raise ValidationError(f"{ctx_label} 'media_keys' must be list of strings")
+    cleaned: list[str] = []
+    for raw in raw_keys:
+        k = raw.strip()
+        if not k:
+            continue
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in k) or "\\" in k:
+            raise ValidationError(f"{ctx_label} contains unsafe media key {k!r}")
+        lower = k.lower()
+        if "://" in k:
+            if not lower.startswith("https://"):
+                raise ValidationError(f"{ctx_label} only allows https:// external media URLs, got {k!r}")
+        elif lower.startswith(("javascript:", "data:", "vbscript:", "file:", "http:")):
+            raise ValidationError(f"{ctx_label} rejects unsafe media scheme in {k!r}")
+        else:
+            if "?" in k or "#" in k:
+                raise ValidationError(f"{ctx_label} relative media key must not contain '?' or '#': {k!r}")
+            if any(seg in (".", "..") for seg in k.lstrip("/").split("/")):
+                raise ValidationError(f"{ctx_label} relative media key must not traverse paths: {k!r}")
+        cleaned.append(k)
+    return cleaned
+
+
 def parse_and_validate_cases(jsonl_text: str) -> list[dict[str, Any]]:
     lines = [ln.strip() for ln in jsonl_text.splitlines() if ln.strip()]
     if not lines:
@@ -194,6 +221,8 @@ def parse_and_validate_cases(jsonl_text: str) -> list[dict[str, Any]]:
         if not prompt_md:
             raise ValidationError(f"Case {case_id!r} requires non-empty 'prompt_md'")
 
+        case_media_keys = _validate_media_keys(obj.get("media_keys"), f"Case {case_id!r}")
+
         outputs_raw = obj.get("outputs")
         if not isinstance(outputs_raw, list) or not outputs_raw:
             raise ValidationError(f"Case {case_id!r} requires non-empty 'outputs' list")
@@ -212,14 +241,12 @@ def parse_and_validate_cases(jsonl_text: str) -> list[dict[str, Any]]:
             content_md = str(arm.get("content_md") or "").strip()
             if not content_md:
                 raise ValidationError(f"Case {case_id!r} arm {arm_id!r} requires non-empty 'content_md'")
-            media_keys = arm.get("media_keys") or []
-            if not isinstance(media_keys, list) or any(not isinstance(k, str) for k in media_keys):
-                raise ValidationError(f"Case {case_id!r} arm {arm_id!r} 'media_keys' must be list of strings")
+            media_keys = _validate_media_keys(arm.get("media_keys"), f"Case {case_id!r} arm {arm_id!r}")
             outputs.append(
                 {
                     "arm_id": arm_id,
                     "content_md": content_md,
-                    "media_keys": [k.strip() for k in media_keys if k.strip()],
+                    "media_keys": media_keys,
                 }
             )
 
@@ -231,6 +258,7 @@ def parse_and_validate_cases(jsonl_text: str) -> list[dict[str, Any]]:
             {
                 "case_id": case_id,
                 "prompt_md": prompt_md,
+                "media_keys": case_media_keys,
                 "outputs": outputs,
                 "tags": [str(t).strip() for t in tags_raw if str(t).strip()],
             }
