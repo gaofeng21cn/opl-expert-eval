@@ -1,11 +1,11 @@
-# OPL Eval (`opl-eval`)
+# OPL Expert Eval (`opl-expert-eval`)
 
 Lightweight, subpath-isolated dual-track clinical AI expert blind evaluation engine designed for **2 vCPU / 2 GiB RAM** cloud hosts with zero heavy PaaS overhead and zero on-host image builds.
 
 ## Architecture
 
 1. **Dual-Repository Separation (Open-Source Engine vs. Private Instance Config)**:
-   - **Engine Repository (`opl-eval`, Apache-2.0)**: Generic runtime components (`opl-eval-core/`, `opl-eval-agent/`, `opl-eval-ctl`, `deploy/*.example`, `deploy/systemd/`, and `tests/`). Contains zero instance domain names, project registries, port tables, or cloud bucket names.
+   - **Engine Repository (`opl-expert-eval`, Apache-2.0)**: Generic runtime components (`opl-eval-core/`, `opl-eval-agent/`, `opl-eval-ctl`, `deploy/*.example`, `deploy/systemd/`, and `tests/`). Contains zero instance domain names, project registries, port tables, or cloud bucket names.
    - **Private Instance Operations Repository**: Holds your lab's live `projects/registry.json`, `/etc/caddy/sites.d/eval.caddy`, and `/etc/opl-eval/*.env` overrides.
 2. **Subpath Isolation & Dual-Track Runtime**:
    - **Modular Caddy v2 (`/etc/caddy/sites.d/*.caddy`)**: Full path pass-through (`/<slug>/*` without prefix stripping), fail-closed `caddy validate` staging before reload, and canonical `308` trailing-slash redirects.
