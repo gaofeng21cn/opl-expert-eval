@@ -16,6 +16,8 @@ from fastapi import FastAPI, Form, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
 from opl_eval_core.db import ProjectDBPool
+from opl_eval_core.markdown_safe import render_safe_markdown
+from opl_eval_core.media import resolve_project_media_items
 from opl_eval_core.models import (
     ValidationError,
     blind_responses_for_rater_view,
@@ -69,6 +71,7 @@ def create_app(
     data_root: pathlib.Path | None = None,
     admin_tokens_dir: pathlib.Path | None = None,
     tokens_dir: pathlib.Path | None = None,
+    core_capabilities_dir: pathlib.Path | None = None,
     public_origin: str | None = None,
     cookie_secure: bool | None = None,
 ) -> FastAPI:
@@ -76,6 +79,9 @@ def create_app(
     eff_data_root = data_root or pathlib.Path(os.environ.get("EVAL_DATA_ROOT", "/srv/opl-eval/data"))
     eff_admin_tokens_dir = admin_tokens_dir or tokens_dir or pathlib.Path(
         os.environ.get("EVAL_ADMIN_TOKENS_DIR", "/etc/opl-eval/admin-tokens")
+    )
+    eff_core_caps_dir = core_capabilities_dir or pathlib.Path(
+        os.environ.get("EVAL_CORE_CAPABILITIES_DIR", "/etc/opl-eval/core-capabilities")
     )
     default_origin = "https://" + "eval.example.org"
     eff_origin = (public_origin or os.environ.get("EVAL_PUBLIC_ORIGIN", default_origin)).rstrip("/")
@@ -350,12 +356,20 @@ def create_app(
             for idx, arm_id in enumerate(arm_order):
                 letter = chr(ord("A") + idx) if idx < 26 else str(idx + 1)
                 label = f"候选方案 {letter}" if blind else f"方案 {letter} ({arm_id})"
+                arm_md = arm_by_id[arm_id]["content_md"]
+                arm_keys = arm_by_id[arm_id].get("media_keys", [])
                 display_outputs.append(
                     {
                         "slot_id": f"slot_{idx}",
                         "label": label,
-                        "content_md": arm_by_id[arm_id]["content_md"],
-                        "media_keys": arm_by_id[arm_id].get("media_keys", []),
+                        "content_md": arm_md,
+                        "content_html": render_safe_markdown(arm_md),
+                        "media_keys": arm_keys,
+                        "media_items": resolve_project_media_items(
+                            slug,
+                            arm_keys,
+                            core_capabilities_dir=eff_core_caps_dir,
+                        ),
                     }
                 )
             saved = saved_map.get(cid)
@@ -364,10 +378,18 @@ def create_app(
                 if saved is not None
                 else None
             )
+            case_keys = c.get("media_keys", [])
             cases_view.append(
                 {
                     "case_id": cid,
                     "prompt_md": c["prompt_md"],
+                    "prompt_html": render_safe_markdown(c["prompt_md"]),
+                    "media_keys": case_keys,
+                    "media_items": resolve_project_media_items(
+                        slug,
+                        case_keys,
+                        core_capabilities_dir=eff_core_caps_dir,
+                    ),
                     "tags": c.get("tags", []),
                     "display_outputs": display_outputs,
                     "completed": saved is not None,

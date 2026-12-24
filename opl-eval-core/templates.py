@@ -120,9 +120,118 @@ h3 { font-size: 0.98rem; }
   border-bottom: 1px solid var(--border);
 }
 .md-body {
-  white-space: pre-wrap;
   word-break: break-word;
   font-size: 0.95rem;
+  line-height: 1.65;
+}
+.md-body > :first-child { margin-top: 0; }
+.md-body > :last-child { margin-bottom: 0; }
+.md-body p { margin: 0 0 10px; }
+.md-body h3, .md-body h4, .md-body h5, .md-body h6 { margin: 12px 0 6px; font-weight: 700; }
+.md-body ul, .md-body ol { margin: 6px 0 10px; padding-left: 22px; }
+.md-body li { margin: 3px 0; }
+.md-body blockquote {
+  margin: 8px 0;
+  padding: 6px 12px;
+  border-left: 3px solid var(--accent);
+  background: rgba(2, 132, 199, 0.06);
+  color: var(--muted);
+  border-radius: 0 6px 6px 0;
+}
+.md-body pre {
+  margin: 8px 0;
+  padding: 10px 12px;
+  background: #0f172a;
+  color: #f8fafc;
+  border-radius: 8px;
+  overflow-x: auto;
+  font-size: 0.86rem;
+}
+.md-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88em;
+  background: rgba(15, 23, 42, 0.07);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.md-body pre code { background: none; padding: 0; color: inherit; }
+.md-body hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
+.md-body a { color: var(--accent); text-decoration: underline; }
+.md-table-wrap { overflow-x: auto; margin: 10px 0; }
+.md-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; background: var(--surface); }
+.md-table th, .md-table td { border: 1px solid var(--border); padding: 7px 10px; }
+.md-table thead th { background: var(--surface-alt); font-weight: 600; }
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.media-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.media-thumb-btn {
+  border: none;
+  padding: 0;
+  background: #0f172a;
+  cursor: zoom-in;
+  display: block;
+  width: 100%;
+}
+.media-thumb {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+}
+.media-video {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  background: #000;
+}
+.media-caption {
+  padding: 6px 8px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  word-break: break-all;
+}
+.media-placeholder {
+  padding: 12px;
+  font-size: 0.82rem;
+  color: var(--warn);
+  background: #fef3c7;
+}
+.eval-lightbox {
+  border: none;
+  border-radius: 14px;
+  padding: 0;
+  max-width: min(94vw, 1200px);
+  max-height: 92vh;
+  background: #0f172a;
+  color: #f8fafc;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+.eval-lightbox::backdrop { background: rgba(15, 23, 42, 0.78); }
+.eval-lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+.eval-lightbox-img {
+  display: block;
+  max-width: min(92vw, 1180px);
+  max-height: 78vh;
+  margin: 0 auto;
+  object-fit: contain;
 }
 .case-pills {
   display: flex;
@@ -429,6 +538,50 @@ CORE_JS = """
     return '<div class="q-block"><div class="q-title">' + escapeHtml(q.prompt) + reqMark + "</div>" + help + body + "</div>";
   }
 
+  function renderMediaGallery(items) {
+    if (!Array.isArray(items) || !items.length) return "";
+    const cards = items.map(function (m) {
+      const label = escapeHtml(m.label || m.key || "附件");
+      if (m.status !== "ok" || !m.url) {
+        const hint = m.status === "unconfigured" ? "媒体存储未配置" : "媒体链接不可用";
+        return '<div class="media-card"><div class="media-placeholder">' + hint + '：' + label + "</div></div>";
+      }
+      const urlEsc = escapeHtml(m.url);
+      if (m.kind === "image") {
+        return '<div class="media-card">' +
+          '<button type="button" class="media-thumb-btn" data-zoom-src="' + urlEsc + '" data-zoom-label="' + label + '" aria-label="放大查看 ' + label + '">' +
+            '<img class="media-thumb" src="' + urlEsc + '" alt="' + label + '" loading="lazy" referrerpolicy="no-referrer">' +
+          "</button>" +
+          '<div class="media-caption">' + label + "</div></div>";
+      }
+      if (m.kind === "video") {
+        return '<div class="media-card">' +
+          '<video class="media-video" controls playsinline preload="metadata" referrerpolicy="no-referrer" src="' + urlEsc + '"></video>' +
+          '<div class="media-caption">' + label + "</div></div>";
+      }
+      return '<div class="media-card"><div class="media-caption"><a href="' + urlEsc + '" target="_blank" rel="noopener noreferrer">打开附件：' + label + "</a></div></div>";
+    }).join("");
+    return '<div class="media-grid">' + cards + "</div>";
+  }
+
+  function ensureLightbox() {
+    let dlg = document.getElementById("eval-lightbox");
+    if (dlg) return dlg;
+    dlg = document.createElement("dialog");
+    dlg.id = "eval-lightbox";
+    dlg.className = "eval-lightbox";
+    dlg.innerHTML =
+      '<div class="eval-lightbox-bar">' +
+        '<span id="eval-lightbox-title" style="font-size:0.88rem;word-break:break-all"></span>' +
+        '<button type="button" id="eval-lightbox-close" class="btn btn-secondary" style="min-height:34px;padding:4px 12px">关闭</button>' +
+      "</div>" +
+      '<img id="eval-lightbox-img" class="eval-lightbox-img" alt="" referrerpolicy="no-referrer">';
+    document.body.appendChild(dlg);
+    document.getElementById("eval-lightbox-close").addEventListener("click", function () { dlg.close(); });
+    dlg.addEventListener("click", function (ev) { if (ev.target === dlg) dlg.close(); });
+    return dlg;
+  }
+
   function renderCurrentCase() {
     if (!STATE || !STATE.cases.length) {
       appRoot.innerHTML = '<div class="card">暂无待评测病例。</div>';
@@ -448,9 +601,13 @@ CORE_JS = """
         escapeHtml(item.case_id) + (item.completed ? " ✓" : "") + "</button>";
     }).join("");
 
+    const promptBody = c.prompt_html ? c.prompt_html : escapeHtml(c.prompt_md);
+    const caseMediaHtml = renderMediaGallery(c.media_items);
+
     const armsHtml = c.display_outputs.map(function (arm) {
+      const armBody = arm.content_html ? arm.content_html : escapeHtml(arm.content_md);
       return '<div class="arm-box"><div class="arm-header">' + escapeHtml(arm.label) +
-        '</div><div class="md-body">' + escapeHtml(arm.content_md) + "</div></div>";
+        '</div><div class="md-body">' + armBody + "</div>" + renderMediaGallery(arm.media_items) + "</div>";
     }).join("");
 
     const draft = loadDraftOrSaved(c);
@@ -468,7 +625,8 @@ CORE_JS = """
       "</div>" +
       '<div class="card">' +
         '<h2>病例 ' + escapeHtml(c.case_id) + (c.completed ? ' <span class="badge badge-ok">已提交，可修改重提</span>' : "") + "</h2>" +
-        '<div class="md-body" style="background:var(--surface-alt);padding:14px;border-radius:10px;margin-top:8px">' + escapeHtml(c.prompt_md) + "</div>" +
+        '<div class="md-body" style="background:var(--surface-alt);padding:14px;border-radius:10px;margin-top:8px">' + promptBody + "</div>" +
+        caseMediaHtml +
         '<div class="arms-grid">' + armsHtml + "</div>" +
       "</div>" +
       '<form id="case-grade-form" class="card">' +
@@ -481,6 +639,17 @@ CORE_JS = """
         "</div>" +
         '<div id="grade-msg" class="status-msg"></div>' +
       "</form>";
+
+    appRoot.querySelectorAll("[data-zoom-src]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const dlg = ensureLightbox();
+        document.getElementById("eval-lightbox-title").textContent = btn.getAttribute("data-zoom-label") || "";
+        const img = document.getElementById("eval-lightbox-img");
+        img.src = btn.getAttribute("data-zoom-src") || "";
+        img.alt = btn.getAttribute("data-zoom-label") || "";
+        if (typeof dlg.showModal === "function") dlg.showModal();
+      });
+    });
 
     appRoot.querySelectorAll("[data-case-idx]").forEach(function (btn) {
       btn.addEventListener("click", function () {
