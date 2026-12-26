@@ -120,8 +120,8 @@ CORE_CSS = """
   --opl-border-strong-dark: rgba(255, 255, 255, 0.24);
 
   --opl-accent-dark: #38bdf8;
-  --opl-accent-fill-dark: #0284c7;
-  --opl-accent-hover-dark: #0369a1;
+  --opl-accent-fill-dark: #0369a1;
+  --opl-accent-hover-dark: #075985;
   --opl-accent-soft-dark: rgba(56, 189, 248, 0.13);
   --opl-accent-border-dark: rgba(56, 189, 248, 0.34);
   --opl-accent-mark-dark: #0369a1;
@@ -1160,6 +1160,283 @@ html[data-theme="dark"] .opl-theme-icon-moon,
   padding: 24px 0 64px;
 }
 
+.wb-container--wide {
+  width: min(1320px, calc(100% - 32px));
+}
+
+.wb-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(390px, 0.82fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.wb-case-pane {
+  min-width: 0;
+}
+
+.wb-rubric-pane {
+  min-width: 0;
+  position: sticky;
+  top: 64px;
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.wb-rubric-pane .form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  background: var(--opl-bg-surface);
+  margin: auto -24px -22px;
+  padding: 14px 24px 16px;
+  border-top: 1px solid var(--opl-border);
+  border-bottom-left-radius: var(--opl-r-lg);
+  border-bottom-right-radius: var(--opl-r-lg);
+}
+
+.q-group-head {
+  margin: 16px 0 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--opl-border);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--opl-accent);
+  letter-spacing: 0.01em;
+}
+
+.q-group-head:first-child {
+  margin-top: 4px;
+  padding-top: 0;
+  border-top: none;
+}
+
+.q-block.is-kb-focus {
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1.5px var(--opl-accent-border);
+  background: var(--opl-accent-soft);
+  padding: 12px 12px;
+  margin: 6px -12px;
+}
+
+.per-arm-row.is-kb-focus,
+.per-arm-sub.is-kb-focus {
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px var(--opl-accent);
+  background: var(--opl-accent-soft);
+  padding: 6px 8px;
+  margin: -6px -8px;
+}
+
+.kb-hint-text {
+  display: inline;
+}
+
+.likert-wrap {
+  margin-top: 10px;
+}
+
+.likert-bar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.likert-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  border: 1px solid var(--opl-border-strong);
+  border-radius: 8px;
+  background: var(--opl-bg-surface);
+  color: var(--opl-ink-primary);
+  font-size: 0.9375rem;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 130ms var(--opl-ease), border-color 130ms var(--opl-ease), color 130ms var(--opl-ease);
+}
+
+.likert-cell:hover {
+  background: var(--opl-bg-subtle);
+  border-color: var(--opl-accent);
+}
+
+.likert-cell input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.likert-cell:has(input:checked) {
+  background: var(--opl-accent-fill);
+  border-color: var(--opl-accent-fill);
+  color: #ffffff;
+}
+
+.likert-cell:has(input:focus-visible) {
+  outline: 2px solid var(--opl-accent);
+  outline-offset: 2px;
+}
+
+.likert-anchors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 6px;
+  font-size: 0.78125rem;
+  color: var(--opl-ink-muted);
+}
+
+.per-arm-matrix {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.per-arm-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+
+.per-arm-label {
+  font-size: 0.84375rem;
+  font-weight: 640;
+  color: var(--opl-accent);
+  white-space: nowrap;
+}
+
+.per-arm-sub {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--opl-border);
+  border-radius: 10px;
+  background: var(--opl-bg-subtle);
+}
+
+.per-arm-sub__title {
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--opl-accent);
+  margin-bottom: 6px;
+}
+
+.kb-help-dlg {
+  border: 1px solid var(--opl-border-strong);
+  border-radius: 14px;
+  padding: 20px 24px;
+  max-width: min(440px, 92vw);
+  background: var(--opl-bg-surface);
+  color: var(--opl-ink-primary);
+  box-shadow: var(--opl-shadow-popover);
+}
+
+.kb-help-dlg::backdrop {
+  background: rgba(12, 13, 16, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+.kb-list {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 18px;
+  font-size: 0.875rem;
+}
+
+.kb-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+
+.kbd {
+  display: inline-block;
+  padding: 2px 7px;
+  border: 1px solid var(--opl-border-strong);
+  border-radius: 6px;
+  background: var(--opl-bg-subtle);
+  font-family: var(--opl-font-mono);
+  font-size: 0.78125rem;
+  color: var(--opl-ink-primary);
+}
+
+.qc-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.qc-pill {
+  padding: 12px 14px;
+  border: 1px solid var(--opl-border);
+  border-radius: var(--opl-r-md);
+  background: var(--opl-bg-subtle);
+  font-size: 0.84375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.qc-pill--warn {
+  background: var(--opl-warn-soft);
+  border-color: var(--opl-warn-border);
+  color: var(--opl-warn);
+}
+
+.analytics-section-title {
+  margin: 18px 0 8px;
+  font-size: 0.9375rem;
+  font-weight: 660;
+  color: var(--opl-ink-primary);
+}
+
+.analytics-dim-head {
+  margin: 14px 0 6px;
+  font-size: 0.875rem;
+  font-weight: 640;
+  color: var(--opl-ink-secondary);
+}
+
+@media (max-width: 1079px) {
+  .kb-hint-text {
+    display: none;
+  }
+  .wb-split {
+    grid-template-columns: 1fr;
+  }
+  .wb-rubric-pane {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+  .wb-rubric-pane .form-actions {
+    position: static;
+    margin: 20px 0 0;
+    padding: 16px 0 0;
+    border-top: 1px solid var(--opl-border-subtle);
+  }
+  .qc-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .per-arm-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}
+
 .card {
   background: var(--opl-bg-surface);
   border: 1px solid var(--opl-border);
@@ -1213,9 +1490,9 @@ html[data-theme="dark"] .opl-theme-icon-moon,
 
 .progress-track {
   width: 100%;
-  height: 5px;
+  height: 6px;
   border-radius: var(--opl-r-pill);
-  background: var(--opl-bg-inset);
+  background: var(--opl-border-strong);
   overflow: hidden;
   margin-bottom: 14px;
 }
@@ -1834,6 +2111,7 @@ tbody tr:hover {
   .eval-footer__links a,
   .project-card,
   .pill,
+  .likert-cell,
   .progress-fill,
   .opt-item,
   input[type="text"],
@@ -2137,36 +2415,111 @@ CORE_JS = """
     return caseItem.saved_responses ? JSON.parse(JSON.stringify(caseItem.saved_responses)) : {};
   }
 
-  function collectFormResponses(rubric) {
+  function collectSingleControl(q, namePrefix, textId) {
+    if (q.type === "single_choice" || q.type === "pairwise" || q.type === "likert") {
+      const checked = document.querySelector('input[name="' + namePrefix + '"]:checked');
+      if (checked) {
+        return q.type === "likert" ? parseInt(checked.value, 10) : checked.value;
+      }
+      return null;
+    }
+    if (q.type === "multi_choice") {
+      const nodes = document.querySelectorAll('input[name="' + namePrefix + '"]:checked');
+      return Array.from(nodes).map(function (n) { return n.value; });
+    }
+    if (q.type === "text") {
+      const ta = document.getElementById(textId);
+      return ta ? ta.value : "";
+    }
+    return null;
+  }
+
+  function collectFormResponses(rubric, caseItem) {
     const out = {};
+    const arms = (caseItem && caseItem.display_outputs) || [];
     for (const q of rubric.questions) {
-      if (q.type === "single_choice" || q.type === "pairwise" || q.type === "likert") {
-        const checked = document.querySelector('input[name="q_' + q.id + '"]:checked');
-        if (checked) {
-          out[q.id] = q.type === "likert" ? parseInt(checked.value, 10) : checked.value;
-        } else {
-          out[q.id] = null;
+      if (q.scope === "per_arm") {
+        const armMap = {};
+        for (const arm of arms) {
+          armMap[arm.slot_id] = collectSingleControl(
+            q,
+            "q_" + q.id + "__" + arm.slot_id,
+            "q_text_" + q.id + "__" + arm.slot_id
+          );
         }
-      } else if (q.type === "multi_choice") {
-        const nodes = document.querySelectorAll('input[name="q_' + q.id + '"]:checked');
-        out[q.id] = Array.from(nodes).map(function (n) { return n.value; });
+        out[q.id] = armMap;
       } else if (q.type === "ranking") {
         const selects = document.querySelectorAll('select[data-rank-q="' + q.id + '"]');
         const vals = Array.from(selects).map(function (s) { return s.value; }).filter(Boolean);
         out[q.id] = vals;
-      } else if (q.type === "text") {
-        const ta = document.getElementById("q_text_" + q.id);
-        out[q.id] = ta ? ta.value : "";
+      } else {
+        out[q.id] = collectSingleControl(q, "q_" + q.id, "q_text_" + q.id);
       }
     }
     return out;
   }
 
-  function renderQuestionHtml(q, caseItem, draft) {
+  function renderLikertBar(nameAttr, val, q) {
+    const items = [];
+    for (let score = q.min; score <= q.max; score++) {
+      const ck = val !== null && val !== undefined && val !== "" && Number(val) === score ? " checked" : "";
+      items.push(
+        '<label class="likert-cell"><input type="radio" name="' + escapeHtml(nameAttr) +
+        '" value="' + score + '"' + ck + "><span>" + score + "</span></label>"
+      );
+    }
+    return '<div class="likert-bar">' + items.join("") + "</div>";
+  }
+
+  function renderLikertAnchors(q) {
+    if (!q.anchors) return "";
+    const keys = Object.keys(q.anchors).sort(function (a, b) { return Number(a) - Number(b); });
+    if (!keys.length) return "";
+    return '<div class="likert-anchors">' + keys.map(function (k) {
+      return "<span>" + escapeHtml(k) + " " + escapeHtml(q.anchors[k]) + "</span>";
+    }).join("") + "</div>";
+  }
+
+  function renderQuestionHtml(q, caseItem, draft, prevGroup) {
     const val = draft[q.id];
     const reqMark = q.required ? '<span class="req">*</span>' : "";
     const help = q.help_text ? '<div class="muted">' + escapeHtml(q.help_text) + "</div>" : "";
+    const grp = q.group || "";
+    const groupHead = (grp && grp !== prevGroup) ? '<div class="q-group-head">' + escapeHtml(grp) + "</div>" : "";
     let body = "";
+
+    if (q.scope === "per_arm") {
+      const armDraft = (val && typeof val === "object" && !Array.isArray(val)) ? val : {};
+      if (q.type === "likert") {
+        body = '<div class="per-arm-matrix">' + caseItem.display_outputs.map(function (arm) {
+          return '<div class="per-arm-row"><div class="per-arm-label">' + escapeHtml(arm.label) +
+            "</div>" + renderLikertBar("q_" + q.id + "__" + arm.slot_id, armDraft[arm.slot_id], q) + "</div>";
+        }).join("") + renderLikertAnchors(q) + "</div>";
+      } else {
+        body = caseItem.display_outputs.map(function (arm) {
+          const av = armDraft[arm.slot_id];
+          const nameAttr = "q_" + q.id + "__" + arm.slot_id;
+          let inner = "";
+          if (q.type === "single_choice") {
+            inner = '<div class="opt-list">' + q.options.map(function (opt) {
+              const ck = av === opt.value ? " checked" : "";
+              return '<label class="opt-item"><input type="radio" name="' + escapeHtml(nameAttr) + '" value="' + escapeHtml(opt.value) + '"' + ck + "><span>" + escapeHtml(opt.label) + "</span></label>";
+            }).join("") + "</div>";
+          } else if (q.type === "multi_choice") {
+            const arr = Array.isArray(av) ? av : [];
+            inner = '<div class="opt-list">' + q.options.map(function (opt) {
+              const ck = arr.indexOf(opt.value) >= 0 ? " checked" : "";
+              return '<label class="opt-item"><input type="checkbox" name="' + escapeHtml(nameAttr) + '" value="' + escapeHtml(opt.value) + '"' + ck + "><span>" + escapeHtml(opt.label) + "</span></label>";
+            }).join("") + "</div>";
+          } else if (q.type === "text") {
+            const txt = typeof av === "string" ? av : "";
+            inner = '<div style="margin-top:6px"><textarea id="q_text_' + escapeHtml(q.id + "__" + arm.slot_id) + '" placeholder="' + escapeHtml(q.placeholder || "请输入该方案的评估意见...") + '">' + escapeHtml(txt) + "</textarea></div>";
+          }
+          return '<div class="per-arm-sub"><div class="per-arm-sub__title">' + escapeHtml(arm.label) + "</div>" + inner + "</div>";
+        }).join("");
+      }
+      return groupHead + '<div class="q-block" data-qid="' + escapeHtml(q.id) + '" data-qtype="' + escapeHtml(q.type) + '" data-scope="per_arm"><div class="q-title">' + escapeHtml(q.prompt) + reqMark + "</div>" + help + body + "</div>";
+    }
 
     if (q.type === "single_choice") {
       body = '<div class="opt-list">' + q.options.map(function (opt) {
@@ -2180,13 +2533,7 @@ CORE_JS = """
         return '<label class="opt-item"><input type="checkbox" name="q_' + escapeHtml(q.id) + '" value="' + escapeHtml(opt.value) + '"' + ck + "><span>" + escapeHtml(opt.label) + "</span></label>";
       }).join("") + "</div>";
     } else if (q.type === "likert") {
-      const items = [];
-      for (let score = q.min; score <= q.max; score++) {
-        const anchor = (q.anchors && q.anchors[String(score)]) ? (" · " + q.anchors[String(score)]) : "";
-        const ck = Number(val) === score ? " checked" : "";
-        items.push('<label class="opt-item"><input type="radio" name="q_' + escapeHtml(q.id) + '" value="' + score + '"' + ck + "><span>" + score + escapeHtml(anchor) + "</span></label>");
-      }
-      body = '<div class="opt-list">' + items.join("") + "</div>";
+      body = '<div class="likert-wrap">' + renderLikertBar("q_" + q.id, val, q) + renderLikertAnchors(q) + "</div>";
     } else if (q.type === "pairwise") {
       const opts = caseItem.display_outputs.map(function (arm) {
         return { value: arm.slot_id, label: arm.label + " 更优" };
@@ -2215,7 +2562,7 @@ CORE_JS = """
       body = '<div style="margin-top:10px"><textarea id="q_text_' + escapeHtml(q.id) + '" placeholder="' + escapeHtml(q.placeholder || "请输入临床判断依据或修改建议...") + '">' + escapeHtml(txt) + "</textarea></div>";
     }
 
-    return '<div class="q-block"><div class="q-title">' + escapeHtml(q.prompt) + reqMark + "</div>" + help + body + "</div>";
+    return groupHead + '<div class="q-block" data-qid="' + escapeHtml(q.id) + '" data-qtype="' + escapeHtml(q.type) + '" data-scope="case"><div class="q-title">' + escapeHtml(q.prompt) + reqMark + "</div>" + help + body + "</div>";
   }
 
   function renderMediaGallery(items) {
@@ -2308,16 +2655,21 @@ CORE_JS = """
     }).join("");
 
     const draft = loadDraftOrSaved(c);
+    let lastGroup = "";
     const questionsHtml = STATE.rubric.questions.map(function (q) {
-      return renderQuestionHtml(q, c, draft);
+      const htmlSeg = renderQuestionHtml(q, c, draft, lastGroup);
+      lastGroup = q.group || "";
+      return htmlSeg;
     }).join("");
+
+    const singleArmClass = c.display_outputs.length === 1 ? ' style="grid-template-columns:1fr"' : "";
 
     appRoot.innerHTML =
       '<div class="card">' +
         '<div class="progress-row">' +
           '<div class="progress-summary">评测进度 ' + doneCount + " / " + total + "</div>" +
           '<div class="muted">' +
-            (doneCount === total ? "全部病例已完成，可点击任意病例复核修改" : ("量表 " + escapeHtml(STATE.rubric.rubric_version) + " · 支持随时关闭续评")) +
+            (doneCount === total ? "全部病例已完成，可点击任意病例复核修改" : ("量表 " + escapeHtml(STATE.rubric.rubric_version) + ' · 支持随时关闭续评<span class="kb-hint-text"> · 按 ? 查看快捷键</span>')) +
           "</div>" +
         "</div>" +
         '<div class="progress-track" role="progressbar" aria-valuenow="' + doneCount + '" aria-valuemin="0" aria-valuemax="' + total + '" aria-label="评测完成进度">' +
@@ -2325,25 +2677,27 @@ CORE_JS = """
         "</div>" +
         '<div class="case-pills">' + pillsHtml + "</div>" +
       "</div>" +
-      '<div class="card">' +
-        '<div class="case-head">' +
-          "<h2>病例 " + escapeHtml(c.case_id) + "</h2>" +
-          (c.completed ? '<span class="case-status">已提交，可修改重提</span>' : "") +
-        "</div>" +
-        '<div class="case-prompt-box md-body">' + promptBody + "</div>" +
-        caseMediaHtml +
-        '<div class="arms-grid">' + armsHtml + "</div>" +
-      "</div>" +
-      '<form id="case-grade-form" class="card">' +
-        "<h2>专家评分表</h2>" +
-        questionsHtml +
-        '<div class="form-actions">' +
-          '<button type="submit" class="btn btn--cta btn--lg">保存并进入下一例</button>' +
-          (currentIdx > 0 ? '<button type="button" id="prev-case-btn" class="btn btn--outline btn--lg">上一例</button>' : "") +
-          (currentIdx + 1 < total ? '<button type="button" id="next-case-btn" class="btn btn--outline btn--lg">下一例</button>' : "") +
-        "</div>" +
-        '<div id="grade-msg" class="status-msg"></div>' +
-      "</form>";
+      '<div class="wb-split">' +
+        '<section class="wb-case-pane card" style="margin-bottom:0">' +
+          '<div class="case-head">' +
+            "<h2>病例 " + escapeHtml(c.case_id) + "</h2>" +
+            (c.completed ? '<span class="case-status">已提交，可修改重提</span>' : "") +
+          "</div>" +
+          '<div class="case-prompt-box md-body">' + promptBody + "</div>" +
+          caseMediaHtml +
+          '<div class="arms-grid"' + singleArmClass + ">" + armsHtml + "</div>" +
+        "</section>" +
+        '<form id="case-grade-form" class="wb-rubric-pane card" style="margin-bottom:0">' +
+          "<h2>专家评分表</h2>" +
+          questionsHtml +
+          '<div class="form-actions">' +
+            '<button type="submit" class="btn btn--cta btn--lg">保存并进入下一例</button>' +
+            (currentIdx > 0 ? '<button type="button" id="prev-case-btn" class="btn btn--outline btn--lg">上一例</button>' : "") +
+            (currentIdx + 1 < total ? '<button type="button" id="next-case-btn" class="btn btn--outline btn--lg">下一例</button>' : "") +
+          "</div>" +
+          '<div id="grade-msg" class="status-msg"></div>' +
+        "</form>" +
+      "</div>";
 
     appRoot.querySelectorAll("[data-zoom-src]").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -2369,15 +2723,15 @@ CORE_JS = """
 
     const formEl = document.getElementById("case-grade-form");
     formEl.addEventListener("change", function () {
-      lsSet("draft:" + c.case_id, JSON.stringify(collectFormResponses(STATE.rubric)));
+      lsSet("draft:" + c.case_id, JSON.stringify(collectFormResponses(STATE.rubric, c)));
     });
     formEl.addEventListener("input", function () {
-      lsSet("draft:" + c.case_id, JSON.stringify(collectFormResponses(STATE.rubric)));
+      lsSet("draft:" + c.case_id, JSON.stringify(collectFormResponses(STATE.rubric, c)));
     });
     formEl.addEventListener("submit", async function (ev) {
       ev.preventDefault();
       const msgEl = document.getElementById("grade-msg");
-      const responses = collectFormResponses(STATE.rubric);
+      const responses = collectFormResponses(STATE.rubric, c);
       const durationMs = currentDwellMs();
       try {
         const res = await fetch(BASE + "/api/cases/" + encodeURIComponent(c.case_id) + "/submit", {
@@ -2407,6 +2761,141 @@ CORE_JS = """
       }
     });
   }
+
+  function ensureShortcutDialog() {
+    let dlg = document.getElementById("eval-kb-dialog");
+    if (dlg) return dlg;
+    dlg = document.createElement("dialog");
+    dlg.id = "eval-kb-dialog";
+    dlg.className = "kb-help-dlg";
+    dlg.setAttribute("closedby", "any");
+    dlg.setAttribute("aria-labelledby", "eval-kb-title");
+    dlg.innerHTML =
+      '<h3 id="eval-kb-title" style="margin:0">评分键盘快捷键</h3>' +
+      '<div class="kb-list">' +
+        '<div class="kb-row"><span>为当前未答量表 / 单选打分</span><span><span class="kbd">1</span> – <span class="kbd">9</span></span></div>' +
+        '<div class="kb-row"><span>保存并跳到下一未评病例</span><span><span class="kbd">Ctrl/⌘</span> + <span class="kbd">Enter</span></span></div>' +
+        '<div class="kb-row"><span>切换上一例 / 下一例</span><span><span class="kbd">Alt</span> + <span class="kbd">←</span> / <span class="kbd">→</span></span></div>' +
+        '<div class="kb-row"><span>打开 / 关闭此帮助窗口</span><span><span class="kbd">?</span></span></div>' +
+      "</div>" +
+      '<button type="button" id="eval-kb-close" class="btn btn--sm btn--cta" style="width:100%">知道了</button>';
+    document.body.appendChild(dlg);
+    document.getElementById("eval-kb-close").addEventListener("click", function () { dlg.close(); });
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      dlg.addEventListener("click", function (ev) {
+        if (ev.target !== dlg) return;
+        const rect = dlg.getBoundingClientRect();
+        const inside = rect.top <= ev.clientY && ev.clientY <= rect.top + rect.height && rect.left <= ev.clientX && ev.clientX <= rect.left + rect.width;
+        if (!inside) dlg.close();
+      });
+    }
+    return dlg;
+  }
+
+  const helpBtn = document.getElementById("shortcut-help-btn");
+  if (helpBtn) {
+    helpBtn.addEventListener("click", function () {
+      const dlg = ensureShortcutDialog();
+      if (typeof dlg.showModal === "function") dlg.showModal();
+    });
+  }
+
+  let kbFocusRadioGroup = null;
+  function findActiveRadioGroups() {
+    const groups = [];
+    const seen = new Set();
+    const formEl = document.getElementById("case-grade-form");
+    if (!formEl) return groups;
+    formEl.querySelectorAll('input[type="radio"]').forEach(function (inp) {
+      if (!seen.has(inp.name)) {
+        seen.add(inp.name);
+        groups.push(inp.name);
+      }
+    });
+    return groups;
+  }
+
+  function highlightGroup(name) {
+    appRoot.querySelectorAll(".is-kb-focus").forEach(function (el) { el.classList.remove("is-kb-focus"); });
+    if (!name) return;
+    const inp = document.querySelector('input[type="radio"][name="' + name + '"]');
+    if (!inp) return;
+    const armTarget = inp.closest(".per-arm-row, .per-arm-sub");
+    if (armTarget) {
+      armTarget.classList.add("is-kb-focus");
+      return;
+    }
+    const block = inp.closest(".q-block");
+    if (block) block.classList.add("is-kb-focus");
+  }
+
+  document.addEventListener("keydown", function (ev) {
+    if (!STATE || !STATE.cases.length) return;
+    const tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toLowerCase() : "";
+    const isTyping = tag === "input" && ev.target.type !== "radio" && ev.target.type !== "checkbox" || tag === "textarea" || tag === "select";
+
+    if ((ev.metaKey || ev.ctrlKey) && ev.key === "Enter") {
+      const formEl = document.getElementById("case-grade-form");
+      if (formEl) {
+        ev.preventDefault();
+        if (typeof formEl.requestSubmit === "function") formEl.requestSubmit();
+        else formEl.dispatchEvent(new Event("submit", { cancelable: true }));
+      }
+      return;
+    }
+
+    if (isTyping) return;
+
+    if (ev.key === "?") {
+      ev.preventDefault();
+      const dlg = ensureShortcutDialog();
+      if (dlg.open) dlg.close();
+      else if (typeof dlg.showModal === "function") dlg.showModal();
+      return;
+    }
+
+    if ((ev.altKey && ev.key === "ArrowLeft") || ev.key === "[") {
+      if (currentIdx > 0) {
+        ev.preventDefault();
+        currentIdx -= 1;
+        kbFocusRadioGroup = null;
+        renderCurrentCase();
+      }
+      return;
+    }
+    if ((ev.altKey && ev.key === "ArrowRight") || ev.key === "]") {
+      if (currentIdx + 1 < STATE.cases.length) {
+        ev.preventDefault();
+        currentIdx += 1;
+        kbFocusRadioGroup = null;
+        renderCurrentCase();
+      }
+      return;
+    }
+
+    if (/^[1-9]$/.test(ev.key) && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+      const groups = findActiveRadioGroups();
+      if (!groups.length) return;
+      let targetGroup = kbFocusRadioGroup && groups.indexOf(kbFocusRadioGroup) >= 0 ? kbFocusRadioGroup : null;
+      if (!targetGroup) {
+        targetGroup = groups.find(function (nm) {
+          return !document.querySelector('input[type="radio"][name="' + nm + '"]:checked');
+        }) || groups[0];
+      }
+      const radios = document.querySelectorAll('input[type="radio"][name="' + targetGroup + '"]');
+      const idxChoice = parseInt(ev.key, 10) - 1;
+      if (idxChoice >= 0 && idxChoice < radios.length) {
+        ev.preventDefault();
+        radios[idxChoice].checked = true;
+        radios[idxChoice].dispatchEvent(new Event("change", { bubbles: true }));
+        const nextUnanswered = groups.find(function (nm) {
+          return !document.querySelector('input[type="radio"][name="' + nm + '"]:checked');
+        }) || null;
+        kbFocusRadioGroup = nextUnanswered;
+        highlightGroup(nextUnanswered);
+      }
+    }
+  });
 
   async function bootWorkspace() {
     const res = await fetch(BASE + "/api/state", { credentials: "same-origin" });
@@ -2844,11 +3333,14 @@ def render_project_workspace(
     if initial_case_id:
         boot_obj["initial_case_id"] = initial_case_id
     boot_json = json.dumps(boot_obj, ensure_ascii=False)
-    logout_btn = '<button id="logout-btn" type="button" class="btn btn--sm btn--outline">退出登录</button>'
+    actions_html = (
+        '<button id="shortcut-help-btn" type="button" class="btn btn--sm btn--outline" title="快捷键帮助 (?)" aria-label="快捷键帮助">?</button>'
+        '<button id="logout-btn" type="button" class="btn btn--sm btn--outline">退出登录</button>'
+    )
     body = f"""
     <div class="eval-page--workbench">
-      {_render_workbench_topbar(eff_brand, title=title, meta_text=f"专家 {rater_anon_id}", actions_html=logout_btn)}
-      <main id="eval-workspace" class="wb-container">
+      {_render_workbench_topbar(eff_brand, title=title, meta_text=f"专家 {rater_anon_id}", actions_html=actions_html)}
+      <main id="eval-workspace" class="wb-container wb-container--wide">
         <div class="card"><p class="muted" style="margin:0">正在加载评测病例与历史进度...</p></div>
       </main>
     </div>
@@ -2862,6 +3354,128 @@ def render_project_workspace(
     )
 
 
+def _render_analytics_card(summary: dict[str, Any] | None) -> str:
+    if not summary or not (summary.get("overview") or {}).get("total_submissions"):
+        return (
+            '<div class="card">'
+            "<h2>统计汇总、一致性与质控</h2>"
+            '<p class="muted" style="margin:0">尚无提交记录；专家提交评分后，此处将自动展示各方案多维均值/中位数、Krippendorff’s α 一致性与高分歧待复核病例。</p>'
+            "</div>"
+        )
+
+    ov = summary["overview"]
+    qc = summary["quality_control"]
+    fast_cnt = int(qc.get("fast_submissions_count") or 0)
+    sl_list = qc.get("straight_lining_raters") or []
+    dis_list = qc.get("disagreed_cases") or []
+    med_s = f"{ov['median_duration_ms'] / 1000.0:.1f}s" if ov.get("median_duration_ms") is not None else "N/A"
+
+    dim_blocks: list[str] = []
+    for qs in summary.get("question_summaries") or []:
+        qtype = qs["type"]
+        if qtype == "text":
+            continue
+        scope_tag = "逐方案" if qs.get("scope") == "per_arm" else "整例"
+        prompt_txt = str(qs["prompt"]).strip()
+        sep = " " if prompt_txt.endswith(("？", "?")) else " · "
+        dim_blocks.append(
+            f'<div class="analytics-dim-head">{html.escape(prompt_txt)}{sep}<code>{html.escape(qs["id"])}</code>（{scope_tag}）</div>'
+        )
+        if qtype == "likert":
+            rows_html = []
+            for aid, st in (qs.get("by_arm") or {}).items():
+                if not st.get("n"):
+                    continue
+                rows_html.append(
+                    f"<tr><td><code>{html.escape(aid)}</code></td><td>{st['n']}</td>"
+                    f"<td>{st['mean']:.2f} ± {st['std']:.2f}</td>"
+                    f"<td>{st['median']:.2f} ({st['q1']:.2f}–{st['q3']:.2f})</td>"
+                    f"<td>{st['min']:.0f}–{st['max']:.0f}</td></tr>"
+                )
+            dim_blocks.append(
+                '<div class="table-wrap"><table><thead><tr><th>方案</th><th>n</th><th>均值 ± 标准差</th><th>中位数 (IQR)</th><th>极值</th></tr></thead>'
+                f"<tbody>{''.join(rows_html)}</tbody></table></div>"
+            )
+        elif qtype == "pairwise":
+            rows_html = []
+            for aid, st in (qs.get("by_arm") or {}).items():
+                wr = f"{st['win_rate'] * 100:.1f}%" if st.get("win_rate") is not None else "N/A"
+                rows_html.append(
+                    f"<tr><td><code>{html.escape(aid)}</code></td><td>{st['appearances']}</td>"
+                    f"<td>{st['wins']}</td><td>{st['ties']}</td><td>{st['losses']}</td><td>{wr}</td></tr>"
+                )
+            dim_blocks.append(
+                '<div class="table-wrap"><table><thead><tr><th>方案</th><th>出场</th><th>胜</th><th>平</th><th>负</th><th>胜率</th></tr></thead>'
+                f"<tbody>{''.join(rows_html)}</tbody></table></div>"
+            )
+        elif qtype == "ranking":
+            rows_html = []
+            for aid, st in (qs.get("by_arm") or {}).items():
+                fpr = f"{st['first_place_rate'] * 100:.1f}%" if st.get("first_place_rate") is not None else "N/A"
+                rows_html.append(
+                    f"<tr><td><code>{html.escape(aid)}</code></td><td>{st['n']}</td><td>{st['mean_rank']}</td><td>{fpr}</td></tr>"
+                )
+            dim_blocks.append(
+                '<div class="table-wrap"><table><thead><tr><th>方案</th><th>n</th><th>平均名次</th><th>第一名比例</th></tr></thead>'
+                f"<tbody>{''.join(rows_html)}</tbody></table></div>"
+            )
+        elif qtype in ("single_choice", "multi_choice"):
+            rows_html = []
+            for aid, st in (qs.get("by_arm") or {}).items():
+                opts_txt = "；".join(f"{opt}: {d['count']} ({d['pct'] * 100:.1f}%)" for opt, d in st["options"].items())
+                rows_html.append(f"<tr><td><code>{html.escape(aid)}</code></td><td>{st['n']}</td><td>{html.escape(opts_txt or '-')}</td></tr>")
+            dim_blocks.append(
+                '<div class="table-wrap"><table><thead><tr><th>方案</th><th>n</th><th>选项分布</th></tr></thead>'
+                f"<tbody>{''.join(rows_html)}</tbody></table></div>"
+            )
+
+    irr_rows_html = []
+    for row in summary.get("inter_rater_reliability") or []:
+        a_s = f"{row['alpha']:.3f}" if row["alpha"] is not None else "N/A"
+        e_s = f"{row['exact_agreement'] * 100:.1f}%" if row["exact_agreement"] is not None else "N/A"
+        w_s = f"{row['within_one_agreement'] * 100:.1f}%" if row["within_one_agreement"] is not None else "-"
+        irr_rows_html.append(
+            f"<tr><td><code>{html.escape(row['id'])}</code></td><td>{html.escape(row['level'])}</td>"
+            f"<td>{row['units_paired']}</td><td>{a_s}</td><td>{e_s}</td><td>{w_s}</td></tr>"
+        )
+
+    dis_html = ""
+    if dis_list:
+        d_rows = []
+        for d in dis_list[:10]:
+            vals_str = ", ".join(f"{k}:{v}" for k, v in d["values_by_rater"].items())
+            d_rows.append(
+                f"<tr><td><code>{html.escape(d['case_id'])}</code></td><td><code>{html.escape(d['question_id'])}</code></td>"
+                f"<td><code>{html.escape(d['arm_id'])}</code></td><td>{html.escape(vals_str)}</td></tr>"
+            )
+        dis_html = (
+            '<div class="analytics-section-title">高分歧待复核病例（前 10 项）</div>'
+            '<div class="table-wrap"><table><thead><tr><th>病例</th><th>题目</th><th>对象</th><th>各专家打分</th></tr></thead>'
+            f"<tbody>{''.join(d_rows)}</tbody></table></div>"
+        )
+
+    fast_cls = "qc-pill qc-pill--warn" if fast_cnt > 0 else "qc-pill"
+    sl_cls = "qc-pill qc-pill--warn" if sl_list else "qc-pill"
+    dis_cls = "qc-pill qc-pill--warn" if dis_list else "qc-pill"
+    return (
+        '<div class="card">'
+        "<h2>统计汇总、一致性与质控</h2>"
+        f'<p class="muted" style="margin:0 0 12px">有效提交 {ov["total_submissions"]} 条 · 参与专家 {ov["unique_raters"]} 人 · 中位作答时长 {med_s}</p>'
+        '<div class="qc-summary-grid">'
+        f'<div class="{fast_cls}">过快提交（&lt; {ov["min_duration_ms_threshold"] / 1000.0:.1f}s）：<strong>{fast_cnt}</strong></div>'
+        f'<div class="{sl_cls}">疑似连点提醒：<strong>{len(sl_list)}</strong></div>'
+        f'<div class="{dis_cls}">高分歧待复核项：<strong>{len(qc.get("disagreed_cases") or [])}</strong></div>'
+        "</div>"
+        '<div class="analytics-section-title">各维度 × 各方案得分汇总</div>'
+        f"{''.join(dim_blocks)}"
+        '<div class="analytics-section-title">组间一致性（Krippendorff’s α）</div>'
+        '<div class="table-wrap"><table><thead><tr><th>题目</th><th>量纲</th><th>配对单元</th><th>α</th><th>精确一致</th><th>±1 一致</th></tr></thead>'
+        f"<tbody>{''.join(irr_rows_html) or '<tr><td colspan=6 class=muted>暂无可计算的配对题目。</td></tr>'}</tbody></table></div>"
+        f"{dis_html}"
+        "</div>"
+    )
+
+
 def render_admin_page(
     *,
     slug: str,
@@ -2869,6 +3483,7 @@ def render_admin_page(
     rubric_version: str,
     authenticated: bool,
     progress_rows: list[dict[str, Any]] | None = None,
+    analytics_summary: dict[str, Any] | None = None,
     brand: BrandConfig | None = None,
 ) -> str:
     eff_brand = brand or BrandConfig()
@@ -2922,6 +3537,7 @@ def render_admin_page(
     actions = (
         f'<a class="btn btn--sm btn--cta" href="/{esc_slug}/admin/export.jsonl">导出 L2 JSONL</a>'
         f'<a class="btn btn--sm btn--outline" href="/{esc_slug}/admin/export.csv">导出揭盲 CSV</a>'
+        f'<a class="btn btn--sm btn--outline" href="/{esc_slug}/admin/report.json">下载统计 JSON</a>'
         f'<form method="post" action="/{esc_slug}/admin/logout" style="margin:0">'
         '<button type="submit" class="btn btn--sm btn--outline">退出管理台</button></form>'
     )
@@ -2956,9 +3572,10 @@ def render_admin_page(
             </table>
           </div>
         </div>
+        {_render_analytics_card(analytics_summary)}
         <form method="post" action="/{esc_slug}/admin/raters/import-form" class="card">
           <h2>导入受邀专家名单（raters.csv）</h2>
-          <p class="muted" style="margin:0 0 12px">字段格式：<code>rater_anon_id,display_name,affiliation,group,email</code>（严禁提交至公开 Git 仓库）。导入后将签发一次性邀请链接。</p>
+          <p class="muted" style="margin:0 0 12px">字段格式：<code>rater_anon_id,display_name,affiliation,group,email[,assigned_cases]</code>（可选 <code>assigned_cases</code> 用 <code>|</code> 分隔指定病例；严禁提交至公开 Git 仓库）。</p>
           <textarea name="csv_text" placeholder="rater_anon_id,display_name,affiliation,group,email&#10;R01,张医生,示范医院,senior,doc1@example.org"></textarea>
           <div style="margin-top:14px">
             <button type="submit" class="btn btn--cta">导入并签发邀请链接</button>

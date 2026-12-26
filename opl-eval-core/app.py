@@ -15,6 +15,7 @@ from typing import Any
 from fastapi import FastAPI, Form, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
+from opl_eval_core.analytics import collect_arm_ids, compute_project_analytics
 from opl_eval_core.branding import load_brand_config, resolve_brand_asset
 from opl_eval_core.db import ProjectDBPool
 from opl_eval_core.markdown_safe import render_safe_markdown
@@ -341,15 +342,24 @@ def create_app(
     async def project_case_subroute(slug: str, case_id: str, request: Request) -> Response:
         proj = _require_survey_project(slug)
         rubric, cases = _load_project_spec(slug)
-        if not any(c["case_id"] == case_id for c in cases):
+        all_case_ids = [c["case_id"] for c in cases]
+        if case_id not in all_case_ids:
             raise HTTPException(status_code=404, detail="Unknown case_id")
         title = rubric.get("title") or proj.get("title") or slug
-        session = db_pool.get(slug).verify_session(request.cookies.get(_rater_cookie_name(slug)))
+        pdb = db_pool.get(slug)
+        session = pdb.verify_session(request.cookies.get(_rater_cookie_name(slug)))
         if session is None:
             return HTMLResponse(
                 content=render_project_login(slug, title, rubric.get("description", ""), brand=_load_brand()),
                 headers={"Referrer-Policy": "no-referrer", "Cache-Control": "no-store"},
             )
+        assigned_ids = pdb.get_rater_assigned_case_ids(
+            session["rater_anon_id"],
+            all_case_ids,
+            rubric.get("assignment"),
+        )
+        if case_id not in assigned_ids:
+            raise HTTPException(status_code=404, detail="Case not assigned to this rater")
         return HTMLResponse(
             content=render_project_workspace(
                 slug,
@@ -394,13 +404,16 @@ def create_app(
         pdb = db_pool.get(slug)
         salt = pdb.get_project_salt()
         rater_id = session["rater_anon_id"]
+        all_case_ids = [c["case_id"] for c in cases]
+        assigned_ids = pdb.get_rater_assigned_case_ids(rater_id, all_case_ids, rubric.get("assignment"))
+        case_by_id = {c["case_id"]: c for c in cases}
         saved_map = pdb.get_rater_submissions(rater_id)
         blind = bool(rubric.get("blind", True))
         randomize = bool(rubric.get("randomize_arms", True))
 
         cases_view: list[dict[str, Any]] = []
-        for c in cases:
-            cid = c["case_id"]
+        for cid in assigned_ids:
+            c = case_by_id[cid]
             arm_by_id = {a["arm_id"]: a for a in c["outputs"]}
             arm_order = compute_arm_order(salt, cid, rater_id, list(arm_by_id.keys()), randomize=randomize)
             display_outputs = []
@@ -460,10 +473,15 @@ def create_app(
     async def project_case_open(slug: str, case_id: str, request: Request) -> dict[str, Any]:
         _require_survey_project(slug)
         session = _require_rater_session(request, slug)
-        _, cases = _load_project_spec(slug)
-        if not any(c["case_id"] == case_id for c in cases):
+        rubric, cases = _load_project_spec(slug)
+        all_case_ids = [c["case_id"] for c in cases]
+        pdb = db_pool.get(slug)
+        if case_id not in all_case_ids:
             raise HTTPException(status_code=404, detail="Unknown case_id")
-        opened_ms = db_pool.get(slug).record_case_open(session["rater_anon_id"], case_id)
+        assigned_ids = pdb.get_rater_assigned_case_ids(session["rater_anon_id"], all_case_ids, rubric.get("assignment"))
+        if case_id not in assigned_ids:
+            raise HTTPException(status_code=404, detail="Case not assigned to this rater")
+        opened_ms = pdb.record_case_open(session["rater_anon_id"], case_id)
         return {"ok": True, "case_id": case_id, "first_opened_ms": opened_ms}
 
     @app.post("/{slug}/api/cases/{case_id}/submit")
@@ -471,9 +489,16 @@ def create_app(
         _require_survey_project(slug)
         session = _require_rater_session(request, slug)
         rubric, cases = _load_project_spec(slug)
+        all_case_ids = [c["case_id"] for c in cases]
         target_case = next((c for c in cases if c["case_id"] == case_id), None)
         if target_case is None:
             raise HTTPException(status_code=404, detail="Unknown case_id")
+
+        pdb = db_pool.get(slug)
+        rater_id = session["rater_anon_id"]
+        assigned_ids = pdb.get_rater_assigned_case_ids(rater_id, all_case_ids, rubric.get("assignment"))
+        if case_id not in assigned_ids:
+            raise HTTPException(status_code=404, detail="Case not assigned to this rater")
 
         try:
             payload = await request.json()
@@ -482,9 +507,7 @@ def create_app(
         if not isinstance(payload, dict):
             raise HTTPException(status_code=400, detail="Payload must be an object")
 
-        pdb = db_pool.get(slug)
         salt = pdb.get_project_salt()
-        rater_id = session["rater_anon_id"]
         arm_ids = [a["arm_id"] for a in target_case["outputs"]]
         arm_order = compute_arm_order(
             salt,
@@ -535,7 +558,9 @@ def create_app(
                 ),
                 headers={"Cache-Control": "no-store"},
             )
-        progress = db_pool.get(slug).get_admin_progress([c["case_id"] for c in cases])
+        pdb = db_pool.get(slug)
+        progress = pdb.get_admin_progress([c["case_id"] for c in cases], rubric.get("assignment"))
+        analytics_summary = compute_project_analytics(rubric, cases, pdb.export_l2_records())
         return HTMLResponse(
             content=render_admin_page(
                 slug=slug,
@@ -543,6 +568,7 @@ def create_app(
                 rubric_version=rubric["rubric_version"],
                 authenticated=True,
                 progress_rows=progress,
+                analytics_summary=analytics_summary,
                 brand=_load_brand(),
             ),
             headers={"Cache-Control": "no-store"},
@@ -574,7 +600,7 @@ def create_app(
         _require_survey_project(slug)
         _require_admin(request, slug)
         rubric, cases = _load_project_spec(slug)
-        progress = db_pool.get(slug).get_admin_progress([c["case_id"] for c in cases])
+        progress = db_pool.get(slug).get_admin_progress([c["case_id"] for c in cases], rubric.get("assignment"))
         return {
             "ok": True,
             "slug": slug,
@@ -582,6 +608,29 @@ def create_app(
             "total_cases": len(cases),
             "raters": progress,
         }
+
+    @app.get("/{slug}/admin/api/summary")
+    async def admin_api_summary(slug: str, request: Request) -> dict[str, Any]:
+        _require_survey_project(slug)
+        _require_admin(request, slug)
+        rubric, cases = _load_project_spec(slug)
+        summary = compute_project_analytics(rubric, cases, db_pool.get(slug).export_l2_records())
+        return {"ok": True, "slug": slug, **summary}
+
+    @app.get("/{slug}/admin/report.json")
+    async def admin_download_report_json(slug: str, request: Request) -> Response:
+        _require_survey_project(slug)
+        _require_admin(request, slug)
+        rubric, cases = _load_project_spec(slug)
+        summary = compute_project_analytics(rubric, cases, db_pool.get(slug).export_l2_records())
+        return Response(
+            content=json.dumps({"slug": slug, **summary}, ensure_ascii=False, indent=2) + "\n",
+            media_type="application/json; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="{slug}-analytics-report.json"',
+                "Cache-Control": "no-store",
+            },
+        )
 
     @app.post("/{slug}/admin/api/raters/import")
     async def admin_api_import_raters(slug: str, request: Request) -> dict[str, Any]:
@@ -646,22 +695,49 @@ def create_app(
     async def admin_export_unblinded_csv(slug: str, request: Request) -> Response:
         _require_survey_project(slug)
         _require_admin(request, slug)
-        rubric, _ = _load_project_spec(slug)
-        qids = [q["id"] for q in rubric["questions"]]
+        rubric, cases = _load_project_spec(slug)
         records = db_pool.get(slug).export_l2_records()
+        arm_ids = collect_arm_ids(cases, records)
+
+        # Build flat columns: case-scoped -> <qid>; per_arm -> <qid>__<arm_id>
+        col_specs: list[tuple[str, str, str | None]] = []
+        for q in rubric["questions"]:
+            qid = q["id"]
+            if q.get("scope") == "per_arm":
+                for aid in arm_ids:
+                    col_specs.append((f"{qid}__{aid}", qid, aid))
+            else:
+                col_specs.append((qid, qid, None))
+
         buf = io.StringIO()
         writer = csv.writer(buf)
         writer.writerow(
-            ["project_slug", "rubric_version", "case_id", "rater_anon_id", "arm_order", "duration_ms", "submitted_at", *qids]
+            [
+                "project_slug",
+                "rubric_version",
+                "case_id",
+                "rater_anon_id",
+                "arm_order",
+                "duration_ms",
+                "submitted_at",
+                *(header for header, _, _ in col_specs),
+            ]
         )
         for rec in records:
             resp_map = rec["responses"]
-            row_vals = [
-                json.dumps(resp_map.get(qid), ensure_ascii=False)
-                if isinstance(resp_map.get(qid), (list, dict))
-                else ("" if resp_map.get(qid) is None else str(resp_map.get(qid)))
-                for qid in qids
-            ]
+            row_vals = []
+            for _, qid, aid in col_specs:
+                raw_v = resp_map.get(qid)
+                if aid is not None:
+                    v = raw_v.get(aid) if isinstance(raw_v, dict) else None
+                else:
+                    v = raw_v
+                if isinstance(v, (list, dict)):
+                    row_vals.append(json.dumps(v, ensure_ascii=False))
+                elif v is None:
+                    row_vals.append("")
+                else:
+                    row_vals.append(str(v))
             writer.writerow(
                 [
                     rec["project_slug"],

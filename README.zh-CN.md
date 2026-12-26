@@ -38,10 +38,10 @@
 - **双仓解耦（开源引擎 vs 私有控制仓）**：全部通用代码、部署模板与单测沉淀在本公开仓；团队真实 `projects/registry.json`、Caddy 站点片段、环境覆盖层与品牌资产全部隔离在私有运维仓中。
 - **轨道 A 共享问卷盲评核心（`opl-eval-core`，`127.0.0.1:8800`）**：
   - 仅需 `rubric.yaml`、`cases.jsonl`、`raters.csv` 三个文件极速建项，新增项目零额外容器内存开销。
-  - 基于 `HMAC-SHA256` 的确定性 A/B 方案双盲随机化（同一专家刷新/断点续评顺序稳定，跨专家位置均衡）。
-  - 内置 6 类常用题型（`single_choice`、`multi_choice`、`likert`、`pairwise`、`ranking`、`text`），记录页面前台有效阅读耗时（`duration_ms`）。
+  - 基于 `HMAC-SHA256` 的确定性 A/B 方案双盲随机化（同一专家刷新/断点续评顺序稳定，跨专家位置均衡），并支持可选 `assignment`（`mode: subset`、`raters_per_case`、`stratify_by_group`、`randomize_case_order`、`sentinel_case_ids`）进行均衡分组交叉派单。
+  - 内置 6 类常用题型（`single_choice`、`multi_choice`、`likert`、`pairwise`、`ranking`、`text`），原生支持 `scope: per_arm` 逐方案多维度打分、`group` 维度分组、紧凑横向 Likert 分段条、宽屏双栏粘性工作台、键盘快捷键（`1–9`、`Ctrl/⌘+Enter`、`Alt+←/→`、`?`）与前台有效阅读耗时统计（`duration_ms`）。
   - 零依赖安全 Markdown 渲染（支持对齐表格与严格 XSS 转义），可选腾讯云 COS XML v5 预签名图片/视频画廊（严格锁定 `projects/<slug>/` 前缀隔离）及支持轻关闭的 `<dialog>` 放大灯箱。
-  - 每项目物理独立 SQLite WAL 数据库（`WAL` + `synchronous=NORMAL` + `busy_timeout=5000` + `foreign_keys=ON`），支持 12 小时哈希化 `admin_sessions` 登出吊销及 `opl_eval_export.v1` JSONL / 揭盲 CSV 导出。
+  - 每项目物理独立 SQLite WAL 数据库（`WAL` + `synchronous=NORMAL` + `busy_timeout=5000` + `foreign_keys=ON`），支持 12 小时哈希化 `admin_sessions` 登出吊销、`<qid>__<arm_id>` 展平 CSV 导出，以及零依赖统计与质控（`opl-eval-analyze` CLI、管理后台实时看板与 `/admin/report.json`，自动计算 Krippendorff's α、过快/连点提醒与高分歧病例）。
 - **轨道 B 加固异构容器轨（`opl-eval-app-<slug>`，`127.0.0.1:18100-18199`）**：兼容任意支持 `EVAL_BASE_PATH=/<slug>` 的自研应用（FastAPI、Flask、Next.js、Vite、Gradio、Streamlit）或第三方读片工具，默认以非 root `1000:1000`、`--read-only`、`--cap-drop=ALL`、`--security-opt=no-new-privileges` 与 `0750` 独立 `/data` 卷运行。
 - **严格子路径与凭据物理隔离**：
   - 模块化 Caddy v2（`/etc/caddy/sites.d/*.caddy`）完整透传 `/<slug>/*` 不剥离前缀，更新前先暂存 `caddy validate`（Fail-Closed），并统一 `308` 补全尾斜杠。

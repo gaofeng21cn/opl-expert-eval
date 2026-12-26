@@ -23,7 +23,13 @@ import threading
 import time
 from typing import Any
 
-from opl_eval_core.models import L2_SCHEMA_VERSION, ValidationError, validate_slug
+from opl_eval_core.models import (
+    L2_SCHEMA_VERSION,
+    ValidationError,
+    compute_case_order,
+    compute_subset_assignments,
+    validate_slug,
+)
 
 SESSION_TTL_MS = 14 * 24 * 3600 * 1000  # 14 days for clinical longitudinal grading
 ADMIN_SESSION_TTL_MS = 12 * 3600 * 1000  # 12 hours for project admin sessions
@@ -85,6 +91,14 @@ CREATE TABLE IF NOT EXISTS submissions (
 );
 CREATE INDEX IF NOT EXISTS idx_submissions_case ON submissions(case_id);
 CREATE INDEX IF NOT EXISTS idx_submissions_rater ON submissions(rater_anon_id);
+
+CREATE TABLE IF NOT EXISTS rater_assignments (
+    rater_anon_id TEXT NOT NULL REFERENCES raters(rater_anon_id) ON DELETE CASCADE,
+    case_id TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (rater_anon_id, case_id)
+);
+CREATE INDEX IF NOT EXISTS idx_rater_assignments_case ON rater_assignments(case_id);
 """
 
 
@@ -197,6 +211,8 @@ class ProjectDB:
             seen_ids.add(anon_id)
             raw_token = secrets.token_urlsafe(24)
             short_code = f"{anon_id}-{secrets.token_hex(3).upper()}"
+            raw_assigned = str(row.get("assigned_cases") or "").strip()
+            assigned_list = [tok.strip() for tok in raw_assigned.replace(";", "|").split("|") if tok.strip()] if raw_assigned else []
             prepared.append(
                 {
                     "rater_anon_id": anon_id,
@@ -207,6 +223,7 @@ class ProjectDB:
                     "raw_token": raw_token,
                     "token_sha256": _sha256_hex(raw_token),
                     "short_code": short_code,
+                    "assigned_cases": assigned_list,
                     "created_at": _utc_iso(),
                 }
             )
@@ -298,6 +315,19 @@ class ProjectDB:
                             "short_code": str(existing["short_code"]),
                         }
                     )
+                if item["assigned_cases"]:
+                    # Preserve already submitted case links while replacing unsubmitted explicit assignments
+                    existing_sub_rows = conn.execute(
+                        "SELECT case_id FROM submissions WHERE rater_anon_id = ?",
+                        (item["rater_anon_id"],),
+                    ).fetchall()
+                    merged_cases = list(dict.fromkeys([*item["assigned_cases"], *(str(r["case_id"]) for r in existing_sub_rows)]))
+                    conn.execute("DELETE FROM rater_assignments WHERE rater_anon_id = ?", (item["rater_anon_id"],))
+                    for pos, cid in enumerate(merged_cases):
+                        conn.execute(
+                            "INSERT OR IGNORE INTO rater_assignments(rater_anon_id, case_id, position) VALUES (?, ?, ?)",
+                            (item["rater_anon_id"], cid, pos),
+                        )
             conn.execute("COMMIT;")
         except Exception:
             conn.execute("ROLLBACK;")
@@ -598,11 +628,199 @@ class ProjectDB:
             }
         return out
 
+    def get_active_raters(self) -> list[dict[str, str]]:
+        rows = self._conn().execute(
+            """
+            SELECT rater_anon_id, rater_group
+              FROM raters
+             WHERE active = 1
+             ORDER BY rater_anon_id ASC
+            """
+        ).fetchall()
+        return [{"rater_anon_id": str(r["rater_anon_id"]), "group": str(r["rater_group"])} for r in rows]
+
+    def ensure_subset_assignments(
+        self,
+        all_case_ids: list[str],
+        assignment_cfg: dict[str, Any],
+    ) -> dict[str, list[str]]:
+        """Persist balanced, non-drifting k-raters-per-case subset assignments in SQLite.
+
+        Existing rows in rater_assignments are never wiped; only uncovered cases (below target k)
+        or newly added sentinel cases are topped up incrementally.
+        """
+        raters_per_case = int(assignment_cfg.get("raters_per_case") or 0)
+        if raters_per_case < 1 or not all_case_ids:
+            return {}
+        stratify = bool(assignment_cfg.get("stratify_by_group", False))
+        sentinel_ids = list(assignment_cfg.get("sentinel_case_ids") or [])
+        sentinel_set = set(sentinel_ids)
+        case_set = set(all_case_ids)
+
+        conn = self._conn()
+        conn.execute("BEGIN IMMEDIATE;")
+        try:
+            salt_row = conn.execute("SELECT value FROM project_meta WHERE key = 'project_salt'").fetchone()
+            if salt_row is None:
+                raise RuntimeError(f"Missing project_salt in {self.db_path}")
+            salt = str(salt_row["value"])
+
+            rater_rows = conn.execute(
+                "SELECT rater_anon_id, rater_group FROM raters WHERE active = 1 ORDER BY rater_anon_id ASC"
+            ).fetchall()
+            raters = [{"rater_anon_id": str(r["rater_anon_id"]), "group": str(r["rater_group"])} for r in rater_rows]
+            if not raters:
+                conn.execute("COMMIT;")
+                return {}
+            rater_ids = [r["rater_anon_id"] for r in raters]
+            rater_group = {r["rater_anon_id"]: r["group"] for r in raters}
+
+            existing_rows = conn.execute(
+                "SELECT rater_anon_id, case_id, position FROM rater_assignments ORDER BY rater_anon_id ASC, position ASC, case_id ASC"
+            ).fetchall()
+            by_rater: dict[str, list[str]] = {rid: [] for rid in rater_ids}
+            by_case: dict[str, set[str]] = {cid: set() for cid in all_case_ids}
+            for er in existing_rows:
+                rid = str(er["rater_anon_id"])
+                cid = str(er["case_id"])
+                if rid in by_rater and cid in case_set:
+                    if cid not in by_rater[rid]:
+                        by_rater[rid].append(cid)
+                    by_case[cid].add(rid)
+
+            if not existing_rows:
+                initial = compute_subset_assignments(
+                    salt,
+                    all_case_ids,
+                    raters,
+                    raters_per_case=raters_per_case,
+                    stratify_by_group=stratify,
+                    sentinel_case_ids=sentinel_ids,
+                )
+                for rid, cids in initial.items():
+                    for pos, cid in enumerate(cids):
+                        conn.execute(
+                            "INSERT OR IGNORE INTO rater_assignments(rater_anon_id, case_id, position) VALUES (?, ?, ?)",
+                            (rid, cid, pos),
+                        )
+                conn.execute("COMMIT;")
+                return initial
+
+            # Incremental monotonic top-up for new sentinels or newly added cases
+            load = {rid: len(by_rater[rid]) for rid in rater_ids}
+            target_k = min(raters_per_case, len(rater_ids))
+            next_pos = {rid: len(by_rater[rid]) for rid in rater_ids}
+            to_insert: list[tuple[str, str, int]] = []
+            salt_bytes = salt.encode("utf-8")
+
+            import hmac as _hmac
+
+            for cid in all_case_ids:
+                current = by_case[cid]
+                if cid in sentinel_set:
+                    for rid in rater_ids:
+                        if rid not in current:
+                            to_insert.append((rid, cid, next_pos[rid]))
+                            next_pos[rid] += 1
+                            by_rater[rid].append(cid)
+                            current.add(rid)
+                            load[rid] += 1
+                    continue
+                if len(current) >= target_k:
+                    continue
+                need = target_k - len(current)
+                cands = [rid for rid in rater_ids if rid not in current]
+                if stratify:
+                    existing_groups = {rater_group[r] for r in current if rater_group[r]}
+                    cands.sort(
+                        key=lambda rid: (
+                            1 if (rater_group[rid] and rater_group[rid] in existing_groups) else 0,
+                            load[rid],
+                            _hmac.new(salt_bytes, f"assign:{cid}:{rid}".encode("utf-8"), hashlib.sha256).digest(),
+                            rid,
+                        )
+                    )
+                else:
+                    cands.sort(
+                        key=lambda rid: (
+                            load[rid],
+                            _hmac.new(salt_bytes, f"assign:{cid}:{rid}".encode("utf-8"), hashlib.sha256).digest(),
+                            rid,
+                        )
+                    )
+                for rid in cands[:need]:
+                    to_insert.append((rid, cid, next_pos[rid]))
+                    next_pos[rid] += 1
+                    by_rater[rid].append(cid)
+                    current.add(rid)
+                    load[rid] += 1
+
+            for row in to_insert:
+                conn.execute(
+                    "INSERT OR IGNORE INTO rater_assignments(rater_anon_id, case_id, position) VALUES (?, ?, ?)",
+                    row,
+                )
+            conn.execute("COMMIT;")
+            return by_rater
+        except Exception:
+            conn.execute("ROLLBACK;")
+            raise
+
+    def get_rater_assigned_case_ids(
+        self,
+        rater_anon_id: str,
+        all_case_ids: list[str],
+        assignment_cfg: dict[str, Any] | None = None,
+    ) -> list[str]:
+        cfg = assignment_cfg or {}
+        mode = str(cfg.get("mode") or "all")
+        case_set = set(all_case_ids)
+        salt = self.get_project_salt()
+
+        if mode == "subset":
+            self.ensure_subset_assignments(all_case_ids, cfg)
+
+        rows = self._conn().execute(
+            """
+            SELECT case_id
+              FROM rater_assignments
+             WHERE rater_anon_id = ?
+             ORDER BY position ASC, case_id ASC
+            """,
+            (rater_anon_id,),
+        ).fetchall()
+        explicit = [str(r["case_id"]) for r in rows if str(r["case_id"]) in case_set]
+
+        if explicit or mode == "subset":
+            sub_rows = self._conn().execute(
+                "SELECT case_id FROM submissions WHERE rater_anon_id = ?",
+                (rater_anon_id,),
+            ).fetchall()
+            merged = list(dict.fromkeys([*explicit, *(str(r["case_id"]) for r in sub_rows if str(r["case_id"]) in case_set)]))
+            base_list = merged
+        else:
+            base_list = list(all_case_ids)
+
+        return compute_case_order(
+            salt,
+            rater_anon_id,
+            base_list,
+            randomize=bool(cfg.get("randomize_case_order", False)),
+        )
+
     def get_scored_case_ids(self) -> set[str]:
         rows = self._conn().execute("SELECT DISTINCT case_id FROM submissions").fetchall()
         return {str(r["case_id"]) for r in rows}
 
-    def get_admin_progress(self, all_case_ids: list[str]) -> list[dict[str, Any]]:
+    def get_admin_progress(
+        self,
+        all_case_ids: list[str],
+        assignment_cfg: dict[str, Any] | None = None,
+    ) -> list[dict[str, Any]]:
+        cfg = assignment_cfg or {}
+        if cfg.get("mode") == "subset":
+            self.ensure_subset_assignments(all_case_ids, cfg)
+
         raters = self._conn().execute(
             """
             SELECT rater_anon_id, display_name, affiliation, rater_group, email, short_code, active, created_at
@@ -613,6 +831,9 @@ class ProjectDB:
         sub_rows = self._conn().execute(
             "SELECT rater_anon_id, case_id, duration_ms, submitted_at FROM submissions"
         ).fetchall()
+        assign_rows = self._conn().execute(
+            "SELECT rater_anon_id, case_id FROM rater_assignments ORDER BY position ASC, case_id ASC"
+        ).fetchall()
         by_rater: dict[str, dict[str, dict[str, Any]]] = {}
         for sr in sub_rows:
             by_rater.setdefault(str(sr["rater_anon_id"]), {})[str(sr["case_id"])] = {
@@ -621,12 +842,24 @@ class ProjectDB:
             }
 
         case_set = set(all_case_ids)
+        assign_by_rater: dict[str, list[str]] = {}
+        for ar in assign_rows:
+            cid = str(ar["case_id"])
+            if cid in case_set:
+                assign_by_rater.setdefault(str(ar["rater_anon_id"]), []).append(cid)
+
         report: list[dict[str, Any]] = []
         for r in raters:
             rid = str(r["rater_anon_id"])
             done_map = by_rater.get(rid, {})
-            done_in_active = [cid for cid in all_case_ids if cid in done_map]
-            missing = [cid for cid in all_case_ids if cid not in done_map]
+            if rid in assign_by_rater or cfg.get("mode") == "subset":
+                target_ids = list(
+                    dict.fromkeys([*assign_by_rater.get(rid, []), *(cid for cid in all_case_ids if cid in done_map)])
+                )
+            else:
+                target_ids = all_case_ids
+            done_in_active = [cid for cid in target_ids if cid in done_map]
+            missing = [cid for cid in target_ids if cid not in done_map]
             total_dur = sum(done_map[cid]["duration_ms"] for cid in done_in_active)
             last_sub = max((done_map[cid]["submitted_at"] for cid in done_map), default=None)
             report.append(
@@ -639,7 +872,7 @@ class ProjectDB:
                     "short_code": str(r["short_code"]),
                     "active": bool(r["active"]),
                     "completed_count": len(done_in_active),
-                    "total_cases": len(case_set),
+                    "total_cases": len(target_ids),
                     "missing_case_ids": missing,
                     "total_duration_ms": total_dur,
                     "last_submitted_at": last_sub,
