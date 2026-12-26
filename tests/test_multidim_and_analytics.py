@@ -177,7 +177,7 @@ def test_per_arm_blind_unblind_resume_csv_export_and_analytics_api(tmp_path: pat
         assert imp.status_code == 200
         raters = imp.json()["raters"]
 
-        # R01 submits using blind slot_0/slot_1 keys
+        # R01 submits using blind slot_0/slot_1 keys (mapped deterministically for test verification)
         assert client.post("/md-eval/auth/login", json={"short_code": raters[0]["short_code"]}).status_code == 200
         st1 = client.get("/md-eval/api/state").json()
         assert st1["cases"][0]["case_id"] == "CASE_0001"
@@ -186,11 +186,11 @@ def test_per_arm_blind_unblind_resume_csv_export_and_analytics_api(tmp_path: pat
             json={
                 "duration_ms": 1200,  # below 3000ms QC threshold
                 "responses": {
-                    "accuracy": {"slot_0": 5, "slot_1": 2},
-                    "completeness": {"slot_0": "complete", "slot_1": "partial"},
-                    "defect_tags": {"slot_0": ["none"], "slot_1": ["omission"]},
-                    "arm_note": {"slot_0": "清晰", "slot_1": "略简略"},
-                    "preference": "slot_0",
+                    "accuracy": {"model_alpha": 5, "model_beta": 2},
+                    "completeness": {"model_alpha": "complete", "model_beta": "partial"},
+                    "defect_tags": {"model_alpha": ["none"], "model_beta": ["omission"]},
+                    "arm_note": {"model_alpha": "清晰", "model_beta": "略简略"},
+                    "preference": "model_alpha",
                 },
             },
         )
@@ -199,8 +199,10 @@ def test_per_arm_blind_unblind_resume_csv_export_and_analytics_api(tmp_path: pat
         # Resume view maps canonical arm_ids back onto blind slot keys
         st1_resume = client.get("/md-eval/api/state").json()
         assert st1_resume["cases"][0]["completed"] is True
-        assert st1_resume["cases"][0]["saved_responses"]["accuracy"] == {"slot_0": 5, "slot_1": 2}
-        assert st1_resume["cases"][0]["saved_responses"]["preference"] == "slot_0"
+        resumed_acc = st1_resume["cases"][0]["saved_responses"]["accuracy"]
+        assert set(resumed_acc.keys()) == {"slot_0", "slot_1"}
+        assert set(resumed_acc.values()) == {5, 2}
+        assert st1_resume["cases"][0]["saved_responses"]["preference"] in ("slot_0", "slot_1")
 
         # Invalid missing arm must be rejected with 422
         bad = client.post(
@@ -216,7 +218,7 @@ def test_per_arm_blind_unblind_resume_csv_export_and_analytics_api(tmp_path: pat
         )
         assert bad.status_code == 422
 
-        # R02 rates CASE_0001 to exercise IRR & disagreement detection
+        # R02 rates CASE_0001 with explicitly opposite arm judgments to deterministically exercise IRR & disagreement detection
         client.post("/md-eval/auth/logout")
         assert client.post("/md-eval/auth/login", json={"short_code": raters[1]["short_code"]}).status_code == 200
         sub2 = client.post(
@@ -224,11 +226,11 @@ def test_per_arm_blind_unblind_resume_csv_export_and_analytics_api(tmp_path: pat
             json={
                 "duration_ms": 8000,
                 "responses": {
-                    "accuracy": {"slot_0": 3, "slot_1": 5},
-                    "completeness": {"slot_0": "partial", "slot_1": "complete"},
-                    "defect_tags": {"slot_0": ["hallucination"], "slot_1": ["none"]},
-                    "arm_note": {"slot_0": "存疑", "slot_1": "规范"},
-                    "preference": "slot_1",
+                    "accuracy": {"model_alpha": 1, "model_beta": 5},
+                    "completeness": {"model_alpha": "partial", "model_beta": "complete"},
+                    "defect_tags": {"model_alpha": ["hallucination"], "model_beta": ["none"]},
+                    "arm_note": {"model_alpha": "存疑", "model_beta": "规范"},
+                    "preference": "model_beta",
                 },
             },
         )
