@@ -20,6 +20,7 @@ from opl_eval_core.branding import load_brand_config, resolve_brand_asset
 from opl_eval_core.db import ProjectDBPool
 from opl_eval_core.markdown_safe import render_safe_markdown
 from opl_eval_core.media import resolve_project_media_items
+from opl_eval_core.modules import get_capabilities_manifest
 from opl_eval_core.models import (
     ValidationError,
     blind_responses_for_rater_view,
@@ -261,6 +262,13 @@ def create_app(
             headers={"Cache-Control": "public, max-age=300"},
         )
 
+    @app.get("/_core/capabilities")
+    async def core_capabilities() -> Response:
+        return JSONResponse(
+            content={"ok": True, **get_capabilities_manifest()},
+            headers={"Cache-Control": "public, max-age=300"},
+        )
+
     @app.get("/_core/brand/{filename}")
     async def core_brand_asset(filename: str) -> Response:
         resolved = resolve_brand_asset(eff_brand_dir, filename)
@@ -411,6 +419,8 @@ def create_app(
         blind = bool(rubric.get("blind", True))
         randomize = bool(rubric.get("randomize_arms", True))
 
+        stimulus_cfg = rubric.get("stimulus") or {}
+        ref_vis = str(stimulus_cfg.get("reference_visibility") or "collapsible")
         cases_view: list[dict[str, Any]] = []
         for cid in assigned_ids:
             c = case_by_id[cid]
@@ -419,23 +429,39 @@ def create_app(
             display_outputs = []
             for idx, arm_id in enumerate(arm_order):
                 letter = chr(ord("A") + idx) if idx < 26 else str(idx + 1)
-                label = f"候选方案 {letter}" if blind else f"方案 {letter} ({arm_id})"
-                arm_md = arm_by_id[arm_id]["content_md"]
-                arm_keys = arm_by_id[arm_id].get("media_keys", [])
-                display_outputs.append(
-                    {
-                        "slot_id": f"slot_{idx}",
-                        "label": label,
-                        "content_md": arm_md,
-                        "content_html": render_safe_markdown(arm_md),
-                        "media_keys": arm_keys,
-                        "media_items": resolve_project_media_items(
-                            slug,
-                            arm_keys,
-                            core_capabilities_dir=eff_core_caps_dir,
-                        ),
-                    }
-                )
+                arm_obj = arm_by_id[arm_id]
+                arm_title = arm_obj.get("title", "")
+                if blind:
+                    label = f"候选方案 {letter}"
+                else:
+                    label = f"方案 {letter} ({arm_title or arm_id})"
+                arm_md = arm_obj["content_md"]
+                arm_keys = arm_obj.get("media_keys", [])
+                arm_msgs = arm_obj.get("messages") or []
+                out_item: dict[str, Any] = {
+                    "slot_id": f"slot_{idx}",
+                    "label": label,
+                    "content_md": arm_md,
+                    "content_html": render_safe_markdown(arm_md),
+                    "media_keys": arm_keys,
+                    "media_items": resolve_project_media_items(
+                        slug,
+                        arm_keys,
+                        core_capabilities_dir=eff_core_caps_dir,
+                    ),
+                }
+                if not blind and arm_title:
+                    out_item["arm_title"] = arm_title
+                if arm_msgs:
+                    out_item["messages_html"] = [
+                        {
+                            "role": m["role"],
+                            "role_label": m["role_label"],
+                            "content_html": render_safe_markdown(m["content_md"]),
+                        }
+                        for m in arm_msgs
+                    ]
+                display_outputs.append(out_item)
             saved = saved_map.get(cid)
             blinded_saved = (
                 blind_responses_for_rater_view(rubric, arm_order, saved["responses"])
@@ -443,23 +469,35 @@ def create_app(
                 else None
             )
             case_keys = c.get("media_keys", [])
-            cases_view.append(
-                {
-                    "case_id": cid,
-                    "prompt_md": c["prompt_md"],
-                    "prompt_html": render_safe_markdown(c["prompt_md"]),
-                    "media_keys": case_keys,
-                    "media_items": resolve_project_media_items(
-                        slug,
-                        case_keys,
-                        core_capabilities_dir=eff_core_caps_dir,
-                    ),
-                    "tags": c.get("tags", []),
-                    "display_outputs": display_outputs,
-                    "completed": saved is not None,
-                    "saved_responses": blinded_saved,
-                }
-            )
+            case_view: dict[str, Any] = {
+                "case_id": cid,
+                "prompt_md": c["prompt_md"],
+                "prompt_html": render_safe_markdown(c["prompt_md"]),
+                "media_keys": case_keys,
+                "media_items": resolve_project_media_items(
+                    slug,
+                    case_keys,
+                    core_capabilities_dir=eff_core_caps_dir,
+                ),
+                "tags": c.get("tags", []),
+                "display_outputs": display_outputs,
+                "completed": saved is not None,
+                "saved_responses": blinded_saved,
+            }
+            if c.get("metadata"):
+                case_view["metadata"] = c["metadata"]
+            if c.get("messages"):
+                case_view["messages_html"] = [
+                    {
+                        "role": m["role"],
+                        "role_label": m["role_label"],
+                        "content_html": render_safe_markdown(m["content_md"]),
+                    }
+                    for m in c["messages"]
+                ]
+            if ref_vis != "hidden" and c.get("reference_md"):
+                case_view["reference_html"] = render_safe_markdown(c["reference_md"])
+            cases_view.append(case_view)
 
         return {
             "ok": True,

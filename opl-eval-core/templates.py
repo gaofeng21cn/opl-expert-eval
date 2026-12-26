@@ -1166,7 +1166,7 @@ html[data-theme="dark"] .opl-theme-icon-moon,
 
 .wb-split {
   display: grid;
-  grid-template-columns: minmax(0, 1.18fr) minmax(390px, 0.82fr);
+  grid-template-columns: minmax(0, 1.12fr) minmax(430px, 0.88fr);
   gap: 18px;
   align-items: start;
 }
@@ -1180,21 +1180,36 @@ html[data-theme="dark"] .opl-theme-icon-moon,
   position: sticky;
   top: 64px;
   max-height: calc(100dvh - 80px);
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.wb-rubric-body {
+  padding: 20px 22px 16px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.wb-rubric-footer {
+  flex: 0 0 auto;
+  padding: 12px 22px 16px;
+  border-top: 1px solid var(--opl-border);
+  background: var(--opl-bg-surface);
+  border-bottom-left-radius: var(--opl-r-lg);
+  border-bottom-right-radius: var(--opl-r-lg);
 }
 
 .wb-rubric-pane .form-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 4;
-  background: var(--opl-bg-surface);
-  margin: auto -24px -22px;
-  padding: 14px 24px 16px;
-  border-top: 1px solid var(--opl-border);
-  border-bottom-left-radius: var(--opl-r-lg);
-  border-bottom-right-radius: var(--opl-r-lg);
+  margin: 0;
+  padding: 0;
+  border-top: none;
+}
+
+.wb-rubric-pane .status-msg {
+  margin-top: 8px;
 }
 
 .q-group-head {
@@ -1419,11 +1434,17 @@ html[data-theme="dark"] .opl-theme-icon-moon,
     max-height: none;
     overflow: visible;
   }
+  .wb-rubric-body {
+    overflow: visible;
+    padding: 20px 20px 14px;
+  }
+  .wb-rubric-footer {
+    padding: 12px 20px 18px;
+  }
   .wb-rubric-pane .form-actions {
-    position: static;
-    margin: 20px 0 0;
-    padding: 16px 0 0;
-    border-top: 1px solid var(--opl-border-subtle);
+    margin: 0;
+    padding: 0;
+    border-top: none;
   }
   .qc-summary-grid {
     grid-template-columns: 1fr;
@@ -1633,21 +1654,340 @@ html[data-theme="dark"] .opl-theme-icon-moon,
 .md-body pre code { background: none; padding: 0; color: inherit; }
 .md-body hr { border: none; border-top: 1px solid var(--opl-border); margin: 14px 0; }
 .md-body a { color: var(--opl-accent); text-decoration: underline; text-underline-offset: 2px; }
-.md-table-wrap { overflow-x: auto; margin: 10px 0; }
+.md-table-wrap {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(460px, 70vh);
+  margin: 10px 0;
+  border-radius: var(--opl-r-sm);
+}
 .md-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 0.875rem;
   background: var(--opl-bg-surface);
   font-variant-numeric: tabular-nums;
 }
 .md-table th, .md-table td {
-  border: 1px solid var(--opl-border);
+  border-right: 1px solid var(--opl-border);
+  border-bottom: 1px solid var(--opl-border);
   padding: 8px 10px;
+}
+.md-table tr > :first-child { border-left: 1px solid var(--opl-border); }
+.md-table thead tr:first-child > th { border-top: 1px solid var(--opl-border); }
+.md-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
 }
 .md-table thead th {
   background: var(--opl-bg-subtle);
   font-weight: 620;
+}
+
+/* ---------- Wave 2: Zero-Code Modules (Dialogue, Reference, Option Matrix, Conditions) ---------- */
+.case-meta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: var(--opl-r-pill);
+  border: 1px solid var(--opl-border);
+  background: var(--opl-bg-subtle);
+  color: var(--opl-ink-secondary);
+  font-size: 0.78125rem;
+  line-height: 1.4;
+}
+.meta-chip strong {
+  color: var(--opl-ink-muted);
+  font-weight: 560;
+}
+
+.dialogue-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.dialogue-turn {
+  border: 1px solid var(--opl-border);
+  border-radius: var(--opl-r-md);
+  padding: 10px 14px;
+  background: var(--opl-bg-surface);
+}
+.dialogue-turn--patient,
+.dialogue-turn--user {
+  background: var(--opl-bg-subtle);
+  margin-right: 12px;
+}
+.dialogue-turn--assistant,
+.dialogue-turn--doctor {
+  background: var(--opl-accent-soft);
+  border-color: var(--opl-accent-border);
+  margin-left: 12px;
+}
+.dialogue-turn--system {
+  background: var(--opl-bg-inset);
+  font-size: 0.875rem;
+}
+.dialogue-role {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 660;
+  color: var(--opl-accent);
+  margin-bottom: 4px;
+  letter-spacing: 0.01em;
+}
+.dialogue-turn--patient .dialogue-role,
+.dialogue-turn--user .dialogue-role {
+  color: var(--opl-ink-secondary);
+}
+
+.ref-disclosure {
+  margin-top: 12px;
+  border: 1px solid var(--opl-border);
+  border-radius: var(--opl-r-md);
+  background: var(--opl-bg-subtle);
+  overflow: hidden;
+}
+.ref-disclosure > summary {
+  cursor: pointer;
+  padding: 10px 14px;
+  font-size: 0.875rem;
+  font-weight: 640;
+  color: var(--opl-ink-secondary);
+  user-select: none;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ref-disclosure > summary::-webkit-details-marker { display: none; }
+.ref-disclosure > summary::after {
+  content: "展开";
+  font-size: 0.75rem;
+  font-weight: 560;
+  color: var(--opl-accent);
+}
+.ref-disclosure[open] > summary::after { content: "收起"; }
+.ref-disclosure[open] > summary {
+  border-bottom: 1px solid var(--opl-border-subtle);
+}
+.ref-disclosure__body {
+  padding: 12px 14px;
+  background: var(--opl-bg-surface);
+}
+
+.opt-matrix-wrap {
+  margin-top: 10px;
+  border: 1px solid var(--opl-border);
+  border-radius: var(--opl-r-md);
+  overflow-x: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+  background: var(--opl-bg-surface);
+}
+.opt-matrix-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.84375rem;
+}
+.opt-matrix-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+.opt-matrix-table thead th {
+  padding: 9px 6px;
+  background: var(--opl-bg-subtle);
+  border-bottom: 1px solid var(--opl-border);
+  font-size: 0.78125rem;
+  font-weight: 640;
+  color: var(--opl-ink-secondary);
+  text-align: center;
+  white-space: nowrap;
+}
+.opt-matrix-table thead th:first-child {
+  text-align: left;
+  padding-left: 12px;
+  min-width: 104px;
+}
+.opt-matrix-table tbody th,
+.opt-matrix-table tbody td {
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--opl-border-subtle);
+  vertical-align: middle;
+}
+.opt-matrix-table tbody tr:last-child th,
+.opt-matrix-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.opt-matrix-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  background: var(--opl-bg-surface);
+  text-align: left;
+  font-weight: 600;
+  color: var(--opl-ink-primary);
+  padding-left: 12px;
+  padding-right: 8px;
+}
+.opt-matrix-table tbody td {
+  text-align: center;
+}
+.opt-matrix-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 120ms var(--opl-ease);
+}
+.opt-matrix-cell:hover {
+  background: var(--opl-bg-subtle);
+}
+.opt-matrix-cell:has(input:checked) {
+  background: var(--opl-accent-soft);
+}
+.opt-matrix-cell input[type="radio"] {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--opl-accent-fill);
+  cursor: pointer;
+}
+.opt-matrix-mobile-lbl {
+  display: none;
+  font-size: 0.78125rem;
+  margin-left: 6px;
+  color: var(--opl-ink-secondary);
+}
+.opt-matrix-table tr.is-kb-focus > th,
+.opt-matrix-table tr.is-kb-focus > td {
+  background: var(--opl-accent-soft);
+}
+
+@container (width < 390px) {
+  .opt-matrix-table,
+  .opt-matrix-table thead,
+  .opt-matrix-table tbody,
+  .opt-matrix-table tr,
+  .opt-matrix-table th,
+  .opt-matrix-table td {
+    display: block;
+  }
+  .opt-matrix-table thead {
+    display: none;
+  }
+  .opt-matrix-table tbody tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--opl-border);
+  }
+  .opt-matrix-table tbody tr:last-child {
+    border-bottom: none;
+  }
+  .opt-matrix-table tbody th {
+    position: static;
+    padding: 0 0 8px;
+    border-bottom: none;
+    background: transparent;
+  }
+  .opt-matrix-table tbody td {
+    display: inline-block;
+    padding: 0 6px 6px 0;
+    border-bottom: none;
+    text-align: left;
+  }
+  .opt-matrix-cell {
+    border: 1px solid var(--opl-border);
+    padding: 6px 10px;
+    background: var(--opl-bg-surface);
+  }
+  .opt-matrix-cell:has(input:checked) {
+    border-color: var(--opl-accent-fill);
+    background: var(--opl-accent-soft);
+  }
+  .opt-matrix-mobile-lbl {
+    display: inline;
+  }
+}
+
+.per-arm-opt-bar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.opt-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--opl-border);
+  border-radius: 8px;
+  background: var(--opl-bg-surface);
+  color: var(--opl-ink-secondary);
+  font-size: 0.8125rem;
+  font-weight: 560;
+  cursor: pointer;
+  text-align: center;
+  line-height: 1.25;
+  transition: background-color 120ms var(--opl-ease), border-color 120ms var(--opl-ease), color 120ms var(--opl-ease);
+}
+.opt-pill input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.opt-pill:hover {
+  border-color: var(--opl-border-strong);
+  background: var(--opl-bg-subtle);
+  color: var(--opl-ink-primary);
+}
+.opt-pill:has(input:checked) {
+  border-color: var(--opl-accent-fill);
+  background: var(--opl-accent-fill);
+  color: #ffffff;
+}
+.opt-pill:has(input:focus-visible) {
+  outline: 2px solid var(--opl-accent-fill);
+  outline-offset: 2px;
+}
+
+.is-cond-hidden {
+  display: none !important;
+}
+.q-block.is-cond-required {
+  border-left: 3px solid var(--opl-warn);
+  padding-left: 12px;
+}
+.cond-req-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: var(--opl-r-pill);
+  font-size: 0.71875rem;
+  font-weight: 640;
+  background: var(--opl-warn-soft);
+  border: 1px solid var(--opl-warn-border);
+  color: var(--opl-warn);
+  vertical-align: middle;
 }
 
 /* ---------- Media Gallery & Lightbox ---------- */
@@ -2459,6 +2799,98 @@ CORE_JS = """
     return out;
   }
 
+  function evalScalarClause(op, expected, actual) {
+    if (op === "is_answered") {
+      let answered = false;
+      if (Array.isArray(actual)) answered = actual.length > 0;
+      else if (typeof actual === "string") answered = actual.trim().length > 0;
+      else answered = actual !== null && actual !== undefined;
+      return answered === Boolean(expected);
+    }
+    if (op === "equals") return actual === expected;
+    if (op === "not_equals") return actual !== expected;
+    if (op === "in") return Array.isArray(expected) && expected.indexOf(actual) >= 0;
+    if (op === "not_in") return Array.isArray(expected) && expected.indexOf(actual) < 0;
+    if (op === "contains") return Array.isArray(actual) && actual.indexOf(expected) >= 0;
+    if (op === "contains_any") {
+      return Array.isArray(actual) && Array.isArray(expected) && expected.some(function (x) { return actual.indexOf(x) >= 0; });
+    }
+    if (op === "lt" || op === "lte" || op === "gt" || op === "gte") {
+      if (typeof actual !== "number" || Number.isNaN(actual)) return false;
+      if (op === "lt") return actual < expected;
+      if (op === "lte") return actual <= expected;
+      if (op === "gt") return actual > expected;
+      return actual >= expected;
+    }
+    return false;
+  }
+
+  function evaluateCondition(cond, answersMap, slotKey) {
+    if (!cond) return true;
+    if (Array.isArray(cond.any)) {
+      return cond.any.some(function (item) { return evaluateCondition(item, answersMap, slotKey); });
+    }
+    if (Array.isArray(cond.all)) {
+      return cond.all.every(function (item) { return evaluateCondition(item, answersMap, slotKey); });
+    }
+    const qid = cond.question;
+    const keys = Object.keys(cond).filter(function (k) { return k !== "question" && k !== "match"; });
+    if (!keys.length) return false;
+    const op = keys[0];
+    const expected = cond[op];
+    const actual = answersMap[qid];
+    if (actual && typeof actual === "object" && !Array.isArray(actual)) {
+      if (slotKey && Object.prototype.hasOwnProperty.call(actual, slotKey)) {
+        return evalScalarClause(op, expected, actual[slotKey]);
+      }
+      const vals = Object.keys(actual).map(function (k) { return actual[k]; });
+      if (!vals.length) return false;
+      if (cond.match === "all_arms") {
+        return vals.every(function (v) { return evalScalarClause(op, expected, v); });
+      }
+      return vals.some(function (v) { return evalScalarClause(op, expected, v); });
+    }
+    return evalScalarClause(op, expected, actual);
+  }
+
+  function isShortOptionSet(opts) {
+    if (!Array.isArray(opts) || opts.length < 2 || opts.length > 6) return false;
+    return opts.every(function (o) { return String(o.label || o.value || "").length <= 12; });
+  }
+
+  function sameOptionSignature(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i].value !== b[i].value || a[i].label !== b[i].label) return false;
+    }
+    return true;
+  }
+
+  function canMatrixRow(q) {
+    return q.scope === "case" && q.type === "single_choice" && q.layout !== "list" && isShortOptionSet(q.options);
+  }
+
+  function renderDialogueHtml(messages) {
+    if (!Array.isArray(messages) || !messages.length) return "";
+    return '<div class="dialogue-thread">' + messages.map(function (m) {
+      const role = escapeHtml(m.role || "user");
+      const roleLabel = escapeHtml(m.role_label || m.role || "");
+      const body = m.content_html || "";
+      return '<div class="dialogue-turn dialogue-turn--' + role + '">' +
+        '<div class="dialogue-role">' + roleLabel + "</div>" +
+        '<div class="md-body">' + body + "</div></div>";
+    }).join("") + "</div>";
+  }
+
+  function renderMetadataChips(meta) {
+    if (!meta || typeof meta !== "object") return "";
+    const keys = Object.keys(meta);
+    if (!keys.length) return "";
+    return '<div class="case-meta-chips">' + keys.map(function (k) {
+      return '<span class="meta-chip"><strong>' + escapeHtml(k) + "</strong>" + escapeHtml(meta[k]) + "</span>";
+    }).join("") + "</div>";
+  }
+
   function renderLikertBar(nameAttr, val, q) {
     const items = [];
     for (let score = q.min; score <= q.max; score++) {
@@ -2471,6 +2903,14 @@ CORE_JS = """
     return '<div class="likert-bar">' + items.join("") + "</div>";
   }
 
+  function renderOptionBar(nameAttr, val, q) {
+    return '<div class="per-arm-opt-bar">' + q.options.map(function (opt) {
+      const ck = val === opt.value ? " checked" : "";
+      return '<label class="opt-pill"><input type="radio" name="' + escapeHtml(nameAttr) +
+        '" value="' + escapeHtml(opt.value) + '"' + ck + "><span>" + escapeHtml(opt.label) + "</span></label>";
+    }).join("") + "</div>";
+  }
+
   function renderLikertAnchors(q) {
     if (!q.anchors) return "";
     const keys = Object.keys(q.anchors).sort(function (a, b) { return Number(a) - Number(b); });
@@ -2478,6 +2918,30 @@ CORE_JS = """
     return '<div class="likert-anchors">' + keys.map(function (k) {
       return "<span>" + escapeHtml(k) + " " + escapeHtml(q.anchors[k]) + "</span>";
     }).join("") + "</div>";
+  }
+
+  function renderOptionMatrixHtml(groupQuestions, draft, prevGroup) {
+    const opts = groupQuestions[0].options;
+    const grp = groupQuestions[0].group || "";
+    const groupHead = (grp && grp !== prevGroup) ? '<div class="q-group-head">' + escapeHtml(grp) + "</div>" : "";
+    const thead = "<thead><tr><th>评估维度</th>" + opts.map(function (opt) {
+      return "<th>" + escapeHtml(opt.label) + "</th>";
+    }).join("") + "</tr></thead>";
+    const tbodyRows = groupQuestions.map(function (q) {
+      const val = draft[q.id];
+      const reqMark = q.required ? '<span class="req">*</span>' : "";
+      const help = q.help_text ? '<div class="muted" style="font-size:0.75rem;margin-top:2px">' + escapeHtml(q.help_text) + "</div>" : "";
+      const cells = opts.map(function (opt) {
+        const ck = val === opt.value ? " checked" : "";
+        return '<td><label class="opt-matrix-cell"><input type="radio" name="q_' + escapeHtml(q.id) +
+          '" value="' + escapeHtml(opt.value) + '"' + ck + ' aria-label="' + escapeHtml(q.prompt + "：" + opt.label) + '">' +
+          '<span class="opt-matrix-mobile-lbl">' + escapeHtml(opt.label) + "</span></label></td>";
+      }).join("");
+      return '<tr class="q-matrix-row" data-qid="' + escapeHtml(q.id) + '" data-qtype="single_choice" data-scope="case">' +
+        '<th scope="row">' + escapeHtml(q.prompt) + reqMark + help + "</th>" + cells + "</tr>";
+    }).join("");
+    return groupHead + '<div class="opt-matrix-wrap" tabindex="0" role="region" aria-label="' + escapeHtml(grp || "多维选项矩阵") + '">' +
+      '<table class="opt-matrix-table">' + thead + "<tbody>" + tbodyRows + "</tbody></table></div>";
   }
 
   function renderQuestionHtml(q, caseItem, draft, prevGroup) {
@@ -2492,9 +2956,14 @@ CORE_JS = """
       const armDraft = (val && typeof val === "object" && !Array.isArray(val)) ? val : {};
       if (q.type === "likert") {
         body = '<div class="per-arm-matrix">' + caseItem.display_outputs.map(function (arm) {
-          return '<div class="per-arm-row"><div class="per-arm-label">' + escapeHtml(arm.label) +
+          return '<div class="per-arm-row" data-arm-slot="' + escapeHtml(arm.slot_id) + '"><div class="per-arm-label">' + escapeHtml(arm.label) +
             "</div>" + renderLikertBar("q_" + q.id + "__" + arm.slot_id, armDraft[arm.slot_id], q) + "</div>";
         }).join("") + renderLikertAnchors(q) + "</div>";
+      } else if (q.type === "single_choice" && q.layout !== "list" && isShortOptionSet(q.options) && q.options.length <= 5) {
+        body = '<div class="per-arm-matrix">' + caseItem.display_outputs.map(function (arm) {
+          return '<div class="per-arm-row" data-arm-slot="' + escapeHtml(arm.slot_id) + '"><div class="per-arm-label">' + escapeHtml(arm.label) +
+            "</div>" + renderOptionBar("q_" + q.id + "__" + arm.slot_id, armDraft[arm.slot_id], q) + "</div>";
+        }).join("") + "</div>";
       } else {
         body = caseItem.display_outputs.map(function (arm) {
           const av = armDraft[arm.slot_id];
@@ -2515,17 +2984,21 @@ CORE_JS = """
             const txt = typeof av === "string" ? av : "";
             inner = '<div style="margin-top:6px"><textarea id="q_text_' + escapeHtml(q.id + "__" + arm.slot_id) + '" placeholder="' + escapeHtml(q.placeholder || "请输入该方案的评估意见...") + '">' + escapeHtml(txt) + "</textarea></div>";
           }
-          return '<div class="per-arm-sub"><div class="per-arm-sub__title">' + escapeHtml(arm.label) + "</div>" + inner + "</div>";
+          return '<div class="per-arm-sub" data-arm-slot="' + escapeHtml(arm.slot_id) + '"><div class="per-arm-sub__title">' + escapeHtml(arm.label) + "</div>" + inner + "</div>";
         }).join("");
       }
       return groupHead + '<div class="q-block" data-qid="' + escapeHtml(q.id) + '" data-qtype="' + escapeHtml(q.type) + '" data-scope="per_arm"><div class="q-title">' + escapeHtml(q.prompt) + reqMark + "</div>" + help + body + "</div>";
     }
 
     if (q.type === "single_choice") {
-      body = '<div class="opt-list">' + q.options.map(function (opt) {
-        const ck = val === opt.value ? " checked" : "";
-        return '<label class="opt-item"><input type="radio" name="q_' + escapeHtml(q.id) + '" value="' + escapeHtml(opt.value) + '"' + ck + "><span>" + escapeHtml(opt.label) + "</span></label>";
-      }).join("") + "</div>";
+      if (q.layout === "matrix" && isShortOptionSet(q.options) && q.options.length <= 5) {
+        body = '<div style="margin-top:10px">' + renderOptionBar("q_" + q.id, val, q) + "</div>";
+      } else {
+        body = '<div class="opt-list">' + q.options.map(function (opt) {
+          const ck = val === opt.value ? " checked" : "";
+          return '<label class="opt-item"><input type="radio" name="q_' + escapeHtml(q.id) + '" value="' + escapeHtml(opt.value) + '"' + ck + "><span>" + escapeHtml(opt.label) + "</span></label>";
+        }).join("") + "</div>";
+      }
     } else if (q.type === "multi_choice") {
       const arr = Array.isArray(val) ? val : [];
       body = '<div class="opt-list">' + q.options.map(function (opt) {
@@ -2563,6 +3036,68 @@ CORE_JS = """
     }
 
     return groupHead + '<div class="q-block" data-qid="' + escapeHtml(q.id) + '" data-qtype="' + escapeHtml(q.type) + '" data-scope="case"><div class="q-title">' + escapeHtml(q.prompt) + reqMark + "</div>" + help + body + "</div>";
+  }
+
+  function applyConditionalRules(rubric, caseItem) {
+    const formEl = document.getElementById("case-grade-form");
+    if (!formEl) return;
+    const answers = collectFormResponses(rubric, caseItem);
+
+    function setDisabled(container, disabled) {
+      container.querySelectorAll("input, select, textarea").forEach(function (el) {
+        el.disabled = disabled;
+      });
+    }
+
+    function updateRequiredBadge(container, isCondReq) {
+      const titleEl = container.querySelector(".q-title, th[scope='row']");
+      if (!titleEl) return;
+      let badge = titleEl.querySelector(".cond-req-badge");
+      if (isCondReq) {
+        if (!badge) {
+          badge = document.createElement("span");
+          badge.className = "cond-req-badge";
+          badge.textContent = "已触发必填";
+          titleEl.appendChild(badge);
+        }
+      } else if (badge) {
+        badge.remove();
+      }
+    }
+
+    for (const q of rubric.questions) {
+      const qNode = formEl.querySelector('[data-qid="' + q.id + '"]');
+      if (!qNode) continue;
+
+      if (q.scope === "per_arm") {
+        let anyVisible = false;
+        let anyCondReq = false;
+        for (const arm of caseItem.display_outputs) {
+          const armNode = qNode.querySelector('[data-arm-slot="' + arm.slot_id + '"]');
+          const vis = evaluateCondition(q.show_if, answers, arm.slot_id);
+          if (armNode) {
+            armNode.classList.toggle("is-cond-hidden", !vis);
+            setDisabled(armNode, !vis);
+          }
+          if (vis) {
+            anyVisible = true;
+            if (!q.required && q.required_if && evaluateCondition(q.required_if, answers, arm.slot_id)) {
+              anyCondReq = true;
+            }
+          }
+        }
+        qNode.classList.toggle("is-cond-hidden", !anyVisible);
+        qNode.classList.toggle("is-cond-required", anyCondReq);
+        updateRequiredBadge(qNode, anyCondReq);
+      } else {
+        const vis = evaluateCondition(q.show_if, answers, null);
+        qNode.classList.toggle("is-cond-hidden", !vis);
+        setDisabled(qNode, !vis);
+        const condReq = vis && !q.required && q.required_if && evaluateCondition(q.required_if, answers, null);
+        qNode.classList.toggle("is-cond-required", Boolean(condReq));
+        updateRequiredBadge(qNode, Boolean(condReq));
+      }
+    }
   }
 
   function renderMediaGallery(items) {
@@ -2645,22 +3180,63 @@ CORE_JS = """
         escapeHtml(item.case_id) + (item.completed ? " ✓" : "") + "</button>";
     }).join("");
 
-    const promptBody = c.prompt_html ? c.prompt_html : escapeHtml(c.prompt_md);
+    const stimCfg = (STATE.rubric && STATE.rubric.stimulus) || {};
+    const showMeta = stimCfg.show_metadata !== false;
+    const metaHtml = showMeta ? renderMetadataChips(c.metadata) : "";
+    const hasCaseDialogue = Array.isArray(c.messages_html) && c.messages_html.length > 0 && (stimCfg.mode === "dialogue" || !c.prompt_md);
+    const promptBody = hasCaseDialogue
+      ? renderDialogueHtml(c.messages_html)
+      : ('<div class="case-prompt-box md-body">' + (c.prompt_html ? c.prompt_html : escapeHtml(c.prompt_md)) + "</div>" +
+          (Array.isArray(c.messages_html) && c.messages_html.length ? renderDialogueHtml(c.messages_html) : ""));
     const caseMediaHtml = renderMediaGallery(c.media_items);
 
+    let refHtml = "";
+    if (c.reference_html && stimCfg.reference_visibility !== "hidden") {
+      const openAttr = stimCfg.reference_visibility === "always" ? " open" : "";
+      refHtml = '<details class="ref-disclosure"' + openAttr + ">" +
+        "<summary>参考标准答案 / 指南依据</summary>" +
+        '<div class="ref-disclosure__body md-body">' + c.reference_html + "</div></details>";
+    }
+
     const armsHtml = c.display_outputs.map(function (arm) {
-      const armBody = arm.content_html ? arm.content_html : escapeHtml(arm.content_md);
+      const armBody = (Array.isArray(arm.messages_html) && arm.messages_html.length)
+        ? renderDialogueHtml(arm.messages_html)
+        : ('<div class="md-body">' + (arm.content_html ? arm.content_html : escapeHtml(arm.content_md)) + "</div>");
       return '<div class="arm-box"><div class="arm-header">' + escapeHtml(arm.label) +
-        '</div><div class="md-body">' + armBody + "</div>" + renderMediaGallery(arm.media_items) + "</div>";
+        "</div>" + armBody + renderMediaGallery(arm.media_items) + "</div>";
     }).join("");
 
     const draft = loadDraftOrSaved(c);
     let lastGroup = "";
-    const questionsHtml = STATE.rubric.questions.map(function (q) {
-      const htmlSeg = renderQuestionHtml(q, c, draft, lastGroup);
+    const qParts = [];
+    const qs = STATE.rubric.questions;
+    let qi = 0;
+    while (qi < qs.length) {
+      const q = qs[qi];
+      if (canMatrixRow(q)) {
+        const batch = [q];
+        let qj = qi + 1;
+        while (
+          qj < qs.length &&
+          canMatrixRow(qs[qj]) &&
+          (qs[qj].group || "") === (q.group || "") &&
+          sameOptionSignature(qs[qj].options, q.options)
+        ) {
+          batch.push(qs[qj]);
+          qj++;
+        }
+        if (batch.length >= 2) {
+          qParts.push(renderOptionMatrixHtml(batch, draft, lastGroup));
+          lastGroup = q.group || "";
+          qi = qj;
+          continue;
+        }
+      }
+      qParts.push(renderQuestionHtml(q, c, draft, lastGroup));
       lastGroup = q.group || "";
-      return htmlSeg;
-    }).join("");
+      qi++;
+    }
+    const questionsHtml = qParts.join("");
 
     const singleArmClass = c.display_outputs.length === 1 ? ' style="grid-template-columns:1fr"' : "";
 
@@ -2683,19 +3259,25 @@ CORE_JS = """
             "<h2>病例 " + escapeHtml(c.case_id) + "</h2>" +
             (c.completed ? '<span class="case-status">已提交，可修改重提</span>' : "") +
           "</div>" +
-          '<div class="case-prompt-box md-body">' + promptBody + "</div>" +
+          metaHtml +
+          promptBody +
           caseMediaHtml +
+          refHtml +
           '<div class="arms-grid"' + singleArmClass + ">" + armsHtml + "</div>" +
         "</section>" +
         '<form id="case-grade-form" class="wb-rubric-pane card" style="margin-bottom:0">' +
-          "<h2>专家评分表</h2>" +
-          questionsHtml +
-          '<div class="form-actions">' +
-            '<button type="submit" class="btn btn--cta btn--lg">保存并进入下一例</button>' +
-            (currentIdx > 0 ? '<button type="button" id="prev-case-btn" class="btn btn--outline btn--lg">上一例</button>' : "") +
-            (currentIdx + 1 < total ? '<button type="button" id="next-case-btn" class="btn btn--outline btn--lg">下一例</button>' : "") +
+          '<div class="wb-rubric-body">' +
+            "<h2>专家评分表</h2>" +
+            questionsHtml +
           "</div>" +
-          '<div id="grade-msg" class="status-msg"></div>' +
+          '<div class="wb-rubric-footer">' +
+            '<div class="form-actions">' +
+              '<button type="submit" class="btn btn--cta btn--lg">保存并进入下一例</button>' +
+              (currentIdx > 0 ? '<button type="button" id="prev-case-btn" class="btn btn--outline btn--lg">上一例</button>' : "") +
+              (currentIdx + 1 < total ? '<button type="button" id="next-case-btn" class="btn btn--outline btn--lg">下一例</button>' : "") +
+            "</div>" +
+            '<div id="grade-msg" class="status-msg"></div>' +
+          "</div>" +
         "</form>" +
       "</div>";
 
@@ -2722,10 +3304,13 @@ CORE_JS = """
     if (nextBtn) nextBtn.addEventListener("click", function () { currentIdx++; renderCurrentCase(); });
 
     const formEl = document.getElementById("case-grade-form");
+    applyConditionalRules(STATE.rubric, c);
     formEl.addEventListener("change", function () {
+      applyConditionalRules(STATE.rubric, c);
       lsSet("draft:" + c.case_id, JSON.stringify(collectFormResponses(STATE.rubric, c)));
     });
     formEl.addEventListener("input", function () {
+      applyConditionalRules(STATE.rubric, c);
       lsSet("draft:" + c.case_id, JSON.stringify(collectFormResponses(STATE.rubric, c)));
     });
     formEl.addEventListener("submit", async function (ev) {
@@ -2807,6 +3392,7 @@ CORE_JS = """
     const formEl = document.getElementById("case-grade-form");
     if (!formEl) return groups;
     formEl.querySelectorAll('input[type="radio"]').forEach(function (inp) {
+      if (inp.disabled || inp.closest(".is-cond-hidden")) return;
       if (!seen.has(inp.name)) {
         seen.add(inp.name);
         groups.push(inp.name);
@@ -2820,7 +3406,7 @@ CORE_JS = """
     if (!name) return;
     const inp = document.querySelector('input[type="radio"][name="' + name + '"]');
     if (!inp) return;
-    const armTarget = inp.closest(".per-arm-row, .per-arm-sub");
+    const armTarget = inp.closest(".q-matrix-row, .per-arm-row, .per-arm-sub");
     if (armTarget) {
       armTarget.classList.add("is-kb-focus");
       return;
@@ -3420,9 +4006,13 @@ def _render_analytics_card(summary: dict[str, Any] | None) -> str:
                 f"<tbody>{''.join(rows_html)}</tbody></table></div>"
             )
         elif qtype in ("single_choice", "multi_choice"):
+            opt_labels = qs.get("option_labels") or {}
             rows_html = []
             for aid, st in (qs.get("by_arm") or {}).items():
-                opts_txt = "；".join(f"{opt}: {d['count']} ({d['pct'] * 100:.1f}%)" for opt, d in st["options"].items())
+                opts_txt = "；".join(
+                    f"{opt_labels.get(opt, opt)}: {d['count']} ({d['pct'] * 100:.1f}%)"
+                    for opt, d in st["options"].items()
+                )
                 rows_html.append(f"<tr><td><code>{html.escape(aid)}</code></td><td>{st['n']}</td><td>{html.escape(opts_txt or '-')}</td></tr>")
             dim_blocks.append(
                 '<div class="table-wrap"><table><thead><tr><th>方案</th><th>n</th><th>选项分布</th></tr></thead>'
