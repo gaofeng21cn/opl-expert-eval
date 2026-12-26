@@ -11,6 +11,14 @@ from typing import Any
 
 import yaml
 
+from opl_eval_core.modules import (
+    ALLOWED_DIALOGUE_ROLES,
+    expand_rubric_preset,
+    evaluate_condition,
+    parse_stimulus_config,
+    validate_condition,
+)
+
 SLUG_RE = re.compile(r"^[a-z][a-z0-9-]{2,31}$")
 CASE_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 ARM_ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
@@ -74,6 +82,8 @@ def parse_and_validate_rubric(yaml_text: str) -> dict[str, Any]:
     if not isinstance(raw, dict):
         raise ValidationError("rubric.yaml root must be a mapping")
 
+    raw, preset_id = expand_rubric_preset(raw)
+
     title = str(raw.get("title") or "").strip()
     if not title:
         raise ValidationError("rubric.yaml requires non-empty 'title'")
@@ -85,12 +95,42 @@ def parse_and_validate_rubric(yaml_text: str) -> dict[str, Any]:
     blind = bool(raw.get("blind", True))
     randomize_arms = bool(raw.get("randomize_arms", True))
     description = str(raw.get("description") or "").strip()
+    stimulus = parse_stimulus_config(raw.get("stimulus"))
+
+    def _normalize_options(opts_raw: Any, ctx_label: str) -> list[dict[str, str]]:
+        if not isinstance(opts_raw, list) or len(opts_raw) < 2:
+            raise ValidationError(f"{ctx_label} requires at least 2 options")
+        norm_opts: list[dict[str, str]] = []
+        seen_vals: set[str] = set()
+        for opt in opts_raw:
+            if isinstance(opt, dict):
+                val = str(opt.get("value") or "").strip()
+                lbl = str(opt.get("label") or val).strip()
+            else:
+                val = str(opt).strip()
+                lbl = val
+            if not val or val in seen_vals:
+                raise ValidationError(f"{ctx_label} has empty or duplicate option value {val!r}")
+            seen_vals.add(val)
+            norm_opts.append({"value": val, "label": lbl})
+        return norm_opts
+
+    option_sets_raw = raw.get("option_sets") or {}
+    if not isinstance(option_sets_raw, dict):
+        raise ValidationError("rubric.yaml 'option_sets' must be a mapping")
+    option_sets: dict[str, list[dict[str, str]]] = {}
+    for set_name_raw, set_opts_raw in option_sets_raw.items():
+        set_name = str(set_name_raw).strip()
+        if not QUESTION_ID_RE.match(set_name):
+            raise ValidationError(f"Invalid option_sets key {set_name!r}")
+        option_sets[set_name] = _normalize_options(set_opts_raw, f"option_sets.{set_name}")
 
     questions_raw = raw.get("questions")
     if not isinstance(questions_raw, list) or not questions_raw:
         raise ValidationError("rubric.yaml requires a non-empty 'questions' list")
 
     seen_qids: set[str] = set()
+    prior_by_id: dict[str, dict[str, Any]] = {}
     questions: list[dict[str, Any]] = []
     for idx, q in enumerate(questions_raw):
         if not isinstance(q, dict):
@@ -116,42 +156,57 @@ def parse_and_validate_rubric(yaml_text: str) -> dict[str, Any]:
                 f"Question {qid!r} ({qtype}) cannot use scope='per_arm'; allowed types: {sorted(PER_ARM_ALLOWED_TYPES)}"
             )
 
+        layout = str(q.get("layout") or "auto").strip()
+        if layout not in ("auto", "matrix", "list"):
+            raise ValidationError(f"Question {qid!r} has invalid layout {layout!r}; allowed: ['auto', 'matrix', 'list']")
+
         group_name = str(q.get("group") or "").strip()[:64]
         prompt = str(q.get("prompt") or q.get("label") or "").strip()
         if not prompt:
             raise ValidationError(f"Question {qid!r} requires non-empty 'prompt'")
 
         required = bool(q.get("required", True))
+        show_if = validate_condition(
+            q.get("show_if"),
+            prior_by_id,
+            scope,
+            ctx_label=f"Question {qid!r}.show_if",
+        )
+        required_if = validate_condition(
+            q.get("required_if"),
+            prior_by_id,
+            scope,
+            ctx_label=f"Question {qid!r}.required_if",
+        )
         norm_q: dict[str, Any] = {
             "id": qid,
             "type": qtype,
             "scope": scope,
             "group": group_name,
+            "layout": layout,
             "prompt": prompt,
             "help_text": str(q.get("help_text") or "").strip(),
             "required": required,
+            "show_if": show_if,
+            "required_if": required_if,
         }
 
         if qtype in ("single_choice", "multi_choice"):
-            opts_raw = q.get("options")
-            if not isinstance(opts_raw, list) or len(opts_raw) < 2:
-                raise ValidationError(f"Question {qid!r} ({qtype}) requires at least 2 options")
-            norm_opts: list[dict[str, str]] = []
-            seen_vals: set[str] = set()
-            for opt in opts_raw:
-                if isinstance(opt, dict):
-                    val = str(opt.get("value") or "").strip()
-                    lbl = str(opt.get("label") or val).strip()
-                else:
-                    val = str(opt).strip()
-                    lbl = val
-                if not val or val in seen_vals:
-                    raise ValidationError(f"Question {qid!r} has empty or duplicate option value {val!r}")
-                seen_vals.add(val)
-                norm_opts.append({"value": val, "label": lbl})
+            options_ref = str(q.get("options_ref") or "").strip()
+            if options_ref:
+                if "options" in q and q["options"] is not None:
+                    raise ValidationError(f"Question {qid!r} must not specify both 'options' and 'options_ref'")
+                if options_ref not in option_sets:
+                    raise ValidationError(
+                        f"Question {qid!r} references unknown option_set {options_ref!r}"
+                    )
+                norm_opts = [dict(o) for o in option_sets[options_ref]]
+                norm_q["options_ref"] = options_ref
+            else:
+                norm_opts = _normalize_options(q.get("options"), f"Question {qid!r} ({qtype})")
             norm_q["options"] = norm_opts
             if qtype == "multi_choice":
-                norm_q["min_select"] = int(q.get("min_select", 1 if required else 0))
+                norm_q["min_select"] = int(q.get("min_select", 1 if (required or required_if) else 0))
                 norm_q["max_select"] = int(q.get("max_select", len(norm_opts)))
 
         elif qtype == "likert":
@@ -177,6 +232,7 @@ def parse_and_validate_rubric(yaml_text: str) -> dict[str, Any]:
             norm_q["placeholder"] = str(q.get("placeholder") or "").strip()
 
         questions.append(norm_q)
+        prior_by_id[qid] = norm_q
 
     assignment_raw = raw.get("assignment") or {}
     if not isinstance(assignment_raw, dict):
@@ -219,15 +275,21 @@ def parse_and_validate_rubric(yaml_text: str) -> dict[str, Any]:
         "min_duration_ms": min_dur_raw,
     }
 
-    return {
+    out_rubric: dict[str, Any] = {
         "title": title,
         "description": description,
         "rubric_version": rubric_version,
         "blind": blind,
         "randomize_arms": randomize_arms,
+        "stimulus": stimulus,
         "assignment": assignment,
         "questions": questions,
     }
+    if preset_id:
+        out_rubric["preset"] = preset_id
+    if option_sets:
+        out_rubric["option_sets"] = option_sets
+    return out_rubric
 
 
 def _validate_media_keys(raw_keys: Any, ctx_label: str) -> list[str]:
@@ -257,6 +319,49 @@ def _validate_media_keys(raw_keys: Any, ctx_label: str) -> list[str]:
     return cleaned
 
 
+def _validate_messages(raw_messages: Any, ctx_label: str) -> list[dict[str, str]]:
+    if raw_messages is None:
+        return []
+    if not isinstance(raw_messages, list):
+        raise ValidationError(f"{ctx_label} 'messages' must be a list")
+    cleaned: list[dict[str, str]] = []
+    for idx, msg in enumerate(raw_messages):
+        if not isinstance(msg, dict):
+            raise ValidationError(f"{ctx_label} messages[{idx}] must be an object")
+        role = str(msg.get("role") or "").strip().lower()
+        if role not in ALLOWED_DIALOGUE_ROLES:
+            raise ValidationError(
+                f"{ctx_label} messages[{idx}] invalid role {role!r}; allowed: {sorted(ALLOWED_DIALOGUE_ROLES)}"
+            )
+        content_md = str(msg.get("content_md") or msg.get("content") or "").strip()
+        if not content_md:
+            raise ValidationError(f"{ctx_label} messages[{idx}] requires non-empty 'content_md'")
+        cleaned.append(
+            {
+                "role": role,
+                "role_label": str(msg.get("label") or ALLOWED_DIALOGUE_ROLES[role]).strip()[:32],
+                "content_md": content_md,
+            }
+        )
+    return cleaned
+
+
+def _validate_metadata(raw_meta: Any, ctx_label: str) -> dict[str, str]:
+    if raw_meta is None:
+        return {}
+    if not isinstance(raw_meta, dict):
+        raise ValidationError(f"{ctx_label} 'metadata' must be a mapping")
+    if len(raw_meta) > 12:
+        raise ValidationError(f"{ctx_label} 'metadata' supports at most 12 entries")
+    out: dict[str, str] = {}
+    for k, v in raw_meta.items():
+        sk = str(k).strip()[:32]
+        sv = "" if v is None else str(v).strip()[:80]
+        if sk and sv:
+            out[sk] = sv
+    return out
+
+
 def parse_and_validate_cases(jsonl_text: str) -> list[dict[str, Any]]:
     lines = [ln.strip() for ln in jsonl_text.splitlines() if ln.strip()]
     if not lines:
@@ -280,9 +385,14 @@ def parse_and_validate_cases(jsonl_text: str) -> list[dict[str, Any]]:
         seen_cases.add(case_id)
 
         prompt_md = str(obj.get("prompt_md") or "").strip()
-        if not prompt_md:
-            raise ValidationError(f"Case {case_id!r} requires non-empty 'prompt_md'")
+        case_messages = _validate_messages(obj.get("messages"), f"Case {case_id!r}")
+        if not prompt_md and not case_messages:
+            raise ValidationError(f"Case {case_id!r} requires non-empty 'prompt_md' or 'messages'")
+        if not prompt_md and case_messages:
+            prompt_md = case_messages[0]["content_md"]
 
+        reference_md = str(obj.get("reference_md") or "").strip()
+        metadata = _validate_metadata(obj.get("metadata"), f"Case {case_id!r}")
         case_media_keys = _validate_media_keys(obj.get("media_keys"), f"Case {case_id!r}")
 
         outputs_raw = obj.get("outputs")
@@ -300,31 +410,43 @@ def parse_and_validate_cases(jsonl_text: str) -> list[dict[str, Any]]:
             if arm_id in seen_arms:
                 raise ValidationError(f"Case {case_id!r} duplicate arm_id {arm_id!r}")
             seen_arms.add(arm_id)
+            arm_messages = _validate_messages(arm.get("messages"), f"Case {case_id!r} arm {arm_id!r}")
             content_md = str(arm.get("content_md") or "").strip()
-            if not content_md:
-                raise ValidationError(f"Case {case_id!r} arm {arm_id!r} requires non-empty 'content_md'")
+            if not content_md and not arm_messages:
+                raise ValidationError(f"Case {case_id!r} arm {arm_id!r} requires non-empty 'content_md' or 'messages'")
+            if not content_md and arm_messages:
+                content_md = arm_messages[0]["content_md"]
+            arm_title = str(arm.get("title") or "").strip()[:64]
             media_keys = _validate_media_keys(arm.get("media_keys"), f"Case {case_id!r} arm {arm_id!r}")
-            outputs.append(
-                {
-                    "arm_id": arm_id,
-                    "content_md": content_md,
-                    "media_keys": media_keys,
-                }
-            )
+            arm_obj: dict[str, Any] = {
+                "arm_id": arm_id,
+                "content_md": content_md,
+                "media_keys": media_keys,
+            }
+            if arm_title:
+                arm_obj["title"] = arm_title
+            if arm_messages:
+                arm_obj["messages"] = arm_messages
+            outputs.append(arm_obj)
 
         tags_raw = obj.get("tags") or []
         if not isinstance(tags_raw, list):
             raise ValidationError(f"Case {case_id!r} 'tags' must be a list")
 
-        cases.append(
-            {
-                "case_id": case_id,
-                "prompt_md": prompt_md,
-                "media_keys": case_media_keys,
-                "outputs": outputs,
-                "tags": [str(t).strip() for t in tags_raw if str(t).strip()],
-            }
-        )
+        case_obj: dict[str, Any] = {
+            "case_id": case_id,
+            "prompt_md": prompt_md,
+            "media_keys": case_media_keys,
+            "outputs": outputs,
+            "tags": [str(t).strip() for t in tags_raw if str(t).strip()],
+        }
+        if case_messages:
+            case_obj["messages"] = case_messages
+        if reference_md:
+            case_obj["reference_md"] = reference_md
+        if metadata:
+            case_obj["metadata"] = metadata
+        cases.append(case_obj)
     return cases
 
 
@@ -464,10 +586,16 @@ def compute_subset_assignments(
     return out
 
 
-def _validate_scalar_answer(q: dict[str, Any], val: Any, ctx_suffix: str = "") -> Any:
+def _validate_scalar_answer(
+    q: dict[str, Any],
+    val: Any,
+    ctx_suffix: str = "",
+    *,
+    required_override: bool | None = None,
+) -> Any:
     qid = f"{q['id']}{ctx_suffix}"
     qtype = q["type"]
-    required = bool(q.get("required", True))
+    required = bool(q.get("required", True)) if required_override is None else bool(required_override)
 
     if qtype == "single_choice":
         allowed = {opt["value"] for opt in q["options"]}
@@ -495,6 +623,8 @@ def _validate_scalar_answer(q: dict[str, Any], val: Any, ctx_suffix: str = "") -
             if item not in deduped:
                 deduped.append(item)
         min_sel = int(q.get("min_select", 1 if required else 0))
+        if not required and q.get("required_if"):
+            min_sel = 0
         max_sel = int(q.get("max_select", len(allowed)))
         if required and len(deduped) < max(1, min_sel):
             raise ValidationError(f"Question {qid!r} requires at least {max(1, min_sel)} selection(s)")
@@ -542,7 +672,9 @@ def validate_and_canonicalize_responses(
         qid = q["id"]
         qtype = q["type"]
         scope = q.get("scope", "case")
-        required = bool(q.get("required", True))
+        base_required = bool(q.get("required", True))
+        show_if = q.get("show_if")
+        required_if = q.get("required_if")
         val = raw_responses.get(qid)
 
         if scope == "per_arm":
@@ -562,18 +694,37 @@ def validate_and_canonicalize_responses(
 
             per_arm_out: dict[str, Any] = {}
             for arm_id in arm_order:
-                per_arm_out[arm_id] = _validate_scalar_answer(q, resolved_inputs.get(arm_id), ctx_suffix=f"[{arm_id}]")
+                is_visible = evaluate_condition(show_if, canonical, arm_key=arm_id)
+                if not is_visible:
+                    per_arm_out[arm_id] = "" if qtype == "text" else None
+                    continue
+                eff_required = base_required or (
+                    bool(required_if) and evaluate_condition(required_if, canonical, arm_key=arm_id)
+                )
+                per_arm_out[arm_id] = _validate_scalar_answer(
+                    q,
+                    resolved_inputs.get(arm_id),
+                    ctx_suffix=f"[{arm_id}]",
+                    required_override=eff_required,
+                )
             canonical[qid] = per_arm_out
             continue
 
+        is_visible = evaluate_condition(show_if, canonical)
+        if not is_visible:
+            canonical[qid] = "" if qtype == "text" else ([] if qtype == "ranking" else None)
+            continue
+
+        eff_required = base_required or (bool(required_if) and evaluate_condition(required_if, canonical))
+
         if qtype in PER_ARM_ALLOWED_TYPES:
-            canonical[qid] = _validate_scalar_answer(q, val)
+            canonical[qid] = _validate_scalar_answer(q, val, required_override=eff_required)
 
         elif qtype == "pairwise":
             if len(arm_order) < 2:
                 raise ValidationError(f"Question {qid!r} pairwise requires at least 2 candidate outputs")
             if val is None or val == "":
-                if required:
+                if eff_required:
                     raise ValidationError(f"Question {qid!r} is required")
                 canonical[qid] = None
                 continue
@@ -587,7 +738,7 @@ def validate_and_canonicalize_responses(
 
         elif qtype == "ranking":
             if val is None or val == []:
-                if required:
+                if eff_required:
                     raise ValidationError(f"Question {qid!r} ranking is required")
                 canonical[qid] = []
                 continue

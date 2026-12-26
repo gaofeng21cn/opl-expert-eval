@@ -39,7 +39,8 @@
 - **轨道 A 共享问卷盲评核心（`opl-eval-core`，`127.0.0.1:8800`）**：
   - 仅需 `rubric.yaml`、`cases.jsonl`、`raters.csv` 三个文件极速建项，新增项目零额外容器内存开销。
   - 基于 `HMAC-SHA256` 的确定性 A/B 方案双盲随机化（同一专家刷新/断点续评顺序稳定，跨专家位置均衡），并支持可选 `assignment`（`mode: subset`、`raters_per_case`、`stratify_by_group`、`randomize_case_order`、`sentinel_case_ids`）进行均衡分组交叉派单。
-  - 内置 6 类常用题型（`single_choice`、`multi_choice`、`likert`、`pairwise`、`ranking`、`text`），原生支持 `scope: per_arm` 逐方案多维度打分、`group` 维度分组、紧凑横向 Likert 分段条、宽屏双栏粘性工作台、键盘快捷键（`1–9`、`Ctrl/⌘+Enter`、`Alt+←/→`、`?`）与前台有效阅读耗时统计（`duration_ms`）。
+  - 内置 6 类常用题型（`single_choice`、`multi_choice`、`likert`、`pairwise`、`ranking`、`text`），支持声明式模块注册表（`GET /_core/capabilities`）、3 个开箱即用零代码预设（`preset: single_model_option_rubric | ab_blind_multidim | clinical_safety_audit`）、共享选项集合与响应式紧凑矩阵（`option_sets` / `options_ref` / `layout: matrix`）、条件显示与动态必填评语（`show_if` / `required_if`），以及多轮问诊对话（`messages`）、病例元信息筹码（`metadata`）与三态参考标准答案（`reference_md`）。
+  - 原生支持 `scope: per_arm` 逐方案多维度打分、`group` 维度分组、紧凑横向 Likert/短选项条、宽屏双栏粘性工作台、键盘快捷键（`1–9`、`Ctrl/⌘+Enter`、`Alt+←/→`、`?`）与前台有效阅读耗时统计（`duration_ms`）。
   - 零依赖安全 Markdown 渲染（支持对齐表格与严格 XSS 转义），可选腾讯云 COS XML v5 预签名图片/视频画廊（严格锁定 `projects/<slug>/` 前缀隔离）及支持轻关闭的 `<dialog>` 放大灯箱。
   - 每项目物理独立 SQLite WAL 数据库（`WAL` + `synchronous=NORMAL` + `busy_timeout=5000` + `foreign_keys=ON`），支持 12 小时哈希化 `admin_sessions` 登出吊销、`<qid>__<arm_id>` 展平 CSV 导出，以及零依赖统计与质控（`opl-eval-analyze` CLI、管理后台实时看板与 `/admin/report.json`，自动计算 Krippendorff's α、过快/连点提醒与高分歧病例）。
 - **轨道 B 加固异构容器轨（`opl-eval-app-<slug>`，`127.0.0.1:18100-18199`）**：兼容任意支持 `EVAL_BASE_PATH=/<slug>` 的自研应用（FastAPI、Flask、Next.js、Vite、Gradio、Streamlit）或第三方读片工具，默认以非 root `1000:1000`、`--read-only`、`--cap-drop=ALL`、`--security-opt=no-new-privileges` 与 `0750` 独立 `/data` 卷运行。

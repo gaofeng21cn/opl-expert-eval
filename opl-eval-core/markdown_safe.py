@@ -207,7 +207,7 @@ def render_safe_markdown(text: str) -> str:
                     i += 1
                 tbody_html = f"<tbody>{''.join(body_rows)}</tbody>" if body_rows else ""
                 blocks.append(
-                    '<div class="md-table-wrap"><table class="md-table">'
+                    '<div class="md-table-wrap" tabindex="0" role="region" aria-label="数据表"><table class="md-table">'
                     f"<thead><tr>{''.join(thead_cells)}</tr></thead>{tbody_html}</table></div>"
                 )
                 continue

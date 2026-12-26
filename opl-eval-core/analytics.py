@@ -272,6 +272,7 @@ def compute_project_analytics(
                     "n": tot,
                     "options": {opt: {"count": cnt, "pct": round(cnt / tot, 4) if tot else 0.0} for opt, cnt in sorted(ctr.items())},
                 }
+            option_labels = {str(opt["value"]): str(opt["label"]) for opt in (q.get("options") or [])}
             question_summaries.append(
                 {
                     "id": qid,
@@ -279,11 +280,25 @@ def compute_project_analytics(
                     "scope": scope,
                     "group": group,
                     "prompt": prompt,
+                    "option_labels": option_labels,
                     "by_arm": dist_out,
                 }
             )
             irr = krippendorff_alpha([list(m.values()) for m in unit_vals_nom.values()], level="nominal")
             irr_rows.append({"id": qid, "scope": scope, "level": "nominal", "prompt": prompt, **irr})
+            for (cid, aid), rater_map in unit_vals_nom.items():
+                distinct = set(rater_map.values())
+                if len(rater_map) >= 2 and len(distinct) >= 2:
+                    disagreements.append(
+                        {
+                            "case_id": cid,
+                            "question_id": qid,
+                            "arm_id": aid,
+                            "kind": "choice_disagreement",
+                            "spread": float(len(distinct)),
+                            "values_by_rater": dict(sorted(rater_map.items())),
+                        }
+                    )
 
         elif qtype == "multi_choice":
             counts_by_arm = defaultdict(Counter)
@@ -308,6 +323,7 @@ def compute_project_analytics(
                     "n": tot,
                     "options": {opt: {"count": cnt, "pct": round(cnt / tot, 4) if tot else 0.0} for opt, cnt in sorted(counts_by_arm[k].items())},
                 }
+            option_labels = {str(opt["value"]): str(opt["label"]) for opt in (q.get("options") or [])}
             question_summaries.append(
                 {
                     "id": qid,
@@ -315,6 +331,7 @@ def compute_project_analytics(
                     "scope": scope,
                     "group": group,
                     "prompt": prompt,
+                    "option_labels": option_labels,
                     "by_arm": dist_out,
                 }
             )
@@ -513,8 +530,12 @@ def format_analytics_markdown(summary: dict[str, Any]) -> str:
                 fpr = f"{st['first_place_rate'] * 100:.1f}%" if st.get("first_place_rate") is not None else "N/A"
                 lines.append(f"| `{aid}` | {st['n']} | {st['mean_rank']} | {fpr} |")
         elif qs["type"] in ("single_choice", "multi_choice"):
+            opt_labels = qs.get("option_labels") or {}
             for aid, st in (qs.get("by_arm") or {}).items():
-                parts = [f"{opt}: {d['count']} ({d['pct'] * 100:.1f}%)" for opt, d in st["options"].items()]
+                parts = [
+                    f"{opt_labels.get(opt, opt)}: {d['count']} ({d['pct'] * 100:.1f}%)"
+                    for opt, d in st["options"].items()
+                ]
                 lines.append(f"- `{aid}` (n={st['n']}): " + (", ".join(parts) or "-"))
         elif qs["type"] == "text":
             lines.append(f"- Non-empty comments: {qs.get('non_empty_comments', 0)}")

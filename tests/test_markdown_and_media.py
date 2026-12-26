@@ -64,7 +64,7 @@ def test_safe_markdown_clinical_formatting_and_tables() -> None:
     assert "<em>良好</em>" in out
     assert "stage_iii_a" in out
     assert "<em>" not in out.split("stage_iii_a")[0][-6:]
-    assert '<div class="md-table-wrap"><table class="md-table">' in out
+    assert '<div class="md-table-wrap" tabindex="0" role="region" aria-label="数据表"><table class="md-table">' in out
     assert '<th style="text-align:left">指标</th>' in out
     assert '<th style="text-align:center">基线</th>' in out
     assert '<th style="text-align:right">术后 6 月</th>' in out
