@@ -29,12 +29,14 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Install dependencies and run test suite
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install dependencies with uv and run test suite in parallel
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
+          uv pip install --system -e ".[dev]" pytest-xdist
           chmod +x opl-eval-ctl deploy/backup.sh deploy/harden-host.sh
-          pytest -v
+          pytest -n auto --dist loadfile -q
 
   publish-core:
     needs: [test]
