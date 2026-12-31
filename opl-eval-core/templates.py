@@ -706,6 +706,38 @@ html[data-theme="dark"] .opl-theme-icon-moon,
   -webkit-backdrop-filter: saturate(180%) blur(16px);
 }
 
+.wb-hairline-progress {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: -1px;
+  height: 2px;
+  background: transparent;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.wb-hairline-progress__fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--opl-accent), var(--opl-accent-fill));
+  transition: width 240ms var(--opl-ease);
+}
+
+.eval-page--workbench[data-focus-mode="1"] .wb-overview-card {
+  display: none;
+}
+
+.eval-page--workbench[data-focus-mode="1"] .wb-container--wide {
+  width: min(1460px, calc(100% - 24px));
+  padding-top: 14px;
+}
+
+#focus-mode-btn[aria-pressed="true"] {
+  border-color: var(--opl-accent-border);
+  background: var(--opl-accent-soft);
+  color: var(--opl-accent);
+}
+
 .eval-wb-topbar__inner {
   display: flex;
   max-width: 1120px;
@@ -901,6 +933,15 @@ html[data-theme="dark"] .opl-theme-icon-moon,
   transition: border-color 160ms var(--opl-ease), background-color 160ms var(--opl-ease);
 }
 
+@supports (grid-template-rows: subgrid) {
+  .projects-grid > .project-card:not(.project-card--solo) {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: 16px;
+  }
+}
+
 .project-card:hover {
   border-color: var(--opl-border-strong);
 }
@@ -1039,6 +1080,15 @@ html[data-theme="dark"] .opl-theme-icon-moon,
   border: 1px solid var(--opl-border);
   border-radius: var(--opl-r-lg);
   background: var(--opl-bg-surface);
+}
+
+@supports (grid-template-rows: subgrid) {
+  .pillars-grid > .pillar-card {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: 12px;
+  }
 }
 
 .pillar-card__head {
@@ -1208,8 +1258,35 @@ html[data-theme="dark"] .opl-theme-icon-moon,
   border-top: none;
 }
 
-.wb-rubric-pane .status-msg {
+.wb-rubric-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   margin-top: 8px;
+  min-height: 20px;
+}
+
+.draft-save-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78125rem;
+  color: var(--opl-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.draft-save-stamp::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--opl-ok);
+  opacity: 0.8;
+}
+
+.wb-rubric-pane .status-msg {
+  margin-top: 0;
 }
 
 .q-group-head {
@@ -2054,9 +2131,10 @@ html[data-theme="dark"] .opl-theme-icon-moon,
 }
 .eval-lightbox-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px 12px;
   padding: 10px 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
@@ -2065,13 +2143,32 @@ html[data-theme="dark"] .opl-theme-icon-moon,
   word-break: break-all;
   color: #f3f4f6;
 }
+.eval-lightbox-tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.eval-lightbox-tool,
 .eval-lightbox-close {
   border-color: rgba(255, 255, 255, 0.2);
   background: rgba(255, 255, 255, 0.08);
   color: #f3f4f6;
 }
+.eval-lightbox-tool:hover,
 .eval-lightbox-close:hover {
   background: rgba(255, 255, 255, 0.16);
+}
+.eval-lightbox-tool[aria-pressed="true"] {
+  border-color: rgba(110, 168, 254, 0.65);
+  background: rgba(59, 130, 246, 0.28);
+  color: #ffffff;
+}
+.eval-lightbox-stage {
+  overflow: auto;
+  max-width: min(94vw, 1200px);
+  max-height: 80vh;
+  padding: 8px;
 }
 .eval-lightbox-img {
   display: block;
@@ -2079,6 +2176,22 @@ html[data-theme="dark"] .opl-theme-icon-moon,
   max-height: 78vh;
   margin: 0 auto;
   object-fit: contain;
+  transition: filter 150ms var(--opl-ease);
+}
+.eval-lightbox-img.is-zoomed {
+  max-width: none;
+  max-height: none;
+  width: min(184vw, 2200px);
+  cursor: zoom-out;
+}
+.eval-lightbox-img.is-high-contrast {
+  filter: contrast(1.38) brightness(1.04);
+}
+.eval-lightbox-img.is-inverted {
+  filter: invert(1);
+}
+.eval-lightbox-img.is-high-contrast.is-inverted {
+  filter: invert(1) contrast(1.38) brightness(1.04);
 }
 
 /* ---------- Grading Form & Brand-Consistent Controls ---------- */
@@ -2299,6 +2412,37 @@ textarea {
   background: var(--opl-bg-surface);
 }
 
+@supports (grid-template-rows: subgrid) {
+  .admin-stats > .stat-card {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: 4px;
+  }
+}
+
+.analytics-metric-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-bar-wrap {
+  flex: 0 1 88px;
+  min-width: 56px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--opl-bg-inset);
+  overflow: hidden;
+}
+
+.analytics-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--opl-accent-fill);
+}
+
 .stat-card__label {
   font-size: 0.8125rem;
   color: var(--opl-ink-muted);
@@ -2453,6 +2597,8 @@ tbody tr:hover {
   .pill,
   .likert-cell,
   .progress-fill,
+  .wb-hairline-progress__fill,
+  .eval-lightbox-img,
   .opt-item,
   input[type="text"],
   input[type="password"],
@@ -3137,10 +3283,34 @@ CORE_JS = """
     dlg.innerHTML =
       '<div class="eval-lightbox-bar">' +
         '<span id="eval-lightbox-title" class="eval-lightbox-title"></span>' +
-        '<button type="button" id="eval-lightbox-close" class="btn btn--sm btn--outline eval-lightbox-close">关闭</button>' +
+        '<div class="eval-lightbox-tools">' +
+          '<button type="button" id="eval-lightbox-zoom" class="btn btn--sm btn--outline eval-lightbox-tool" aria-pressed="false">2× 放大</button>' +
+          '<button type="button" id="eval-lightbox-contrast" class="btn btn--sm btn--outline eval-lightbox-tool" aria-pressed="false">高对比</button>' +
+          '<button type="button" id="eval-lightbox-invert" class="btn btn--sm btn--outline eval-lightbox-tool" aria-pressed="false">负片反相</button>' +
+          '<button type="button" id="eval-lightbox-close" class="btn btn--sm btn--outline eval-lightbox-close">关闭</button>' +
+        "</div>" +
       "</div>" +
-      '<img id="eval-lightbox-img" class="eval-lightbox-img" alt="" referrerpolicy="no-referrer">';
+      '<div class="eval-lightbox-stage"><img id="eval-lightbox-img" class="eval-lightbox-img" alt="" referrerpolicy="no-referrer"></div>';
     document.body.appendChild(dlg);
+    const imgEl = document.getElementById("eval-lightbox-img");
+    function bindToggle(btnId, clsName) {
+      const b = document.getElementById(btnId);
+      if (!b) return;
+      b.addEventListener("click", function () {
+        const on = imgEl.classList.toggle(clsName);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    }
+    bindToggle("eval-lightbox-zoom", "is-zoomed");
+    bindToggle("eval-lightbox-contrast", "is-high-contrast");
+    bindToggle("eval-lightbox-invert", "is-inverted");
+    imgEl.addEventListener("click", function () {
+      if (imgEl.classList.contains("is-zoomed")) {
+        imgEl.classList.remove("is-zoomed");
+        const zb = document.getElementById("eval-lightbox-zoom");
+        if (zb) zb.setAttribute("aria-pressed", "false");
+      }
+    });
     document.getElementById("eval-lightbox-close").addEventListener("click", function () { dlg.close(); });
     if (!("closedBy" in HTMLDialogElement.prototype)) {
       dlg.addEventListener("click", function (event) {
@@ -3172,6 +3342,8 @@ CORE_JS = """
     const total = STATE.cases.length;
     const doneCount = STATE.cases.filter(function (x) { return x.completed; }).length;
     const pct = Math.round((doneCount / total) * 100);
+    const hairlineEl = document.getElementById("wb-hairline-fill");
+    if (hairlineEl) hairlineEl.style.width = pct + "%";
     const pillsHtml = STATE.cases.map(function (item, idx) {
       const cls = ["pill"];
       if (item.completed) cls.push("done");
@@ -3240,8 +3412,10 @@ CORE_JS = """
 
     const singleArmClass = c.display_outputs.length === 1 ? ' style="grid-template-columns:1fr"' : "";
 
+    const hasSavedDraft = Boolean(lsGet("draft:" + c.case_id));
+    const initialDraftLabel = hasSavedDraft ? "本地草稿已恢复 · 实时自动保存" : "草稿实时自动保存";
     appRoot.innerHTML =
-      '<div class="card">' +
+      '<div class="card wb-overview-card">' +
         '<div class="progress-row">' +
           '<div class="progress-summary">评测进度 ' + doneCount + " / " + total + "</div>" +
           '<div class="muted">' +
@@ -3276,7 +3450,10 @@ CORE_JS = """
               (currentIdx > 0 ? '<button type="button" id="prev-case-btn" class="btn btn--outline btn--lg">上一例</button>' : "") +
               (currentIdx + 1 < total ? '<button type="button" id="next-case-btn" class="btn btn--outline btn--lg">下一例</button>' : "") +
             "</div>" +
-            '<div id="grade-msg" class="status-msg"></div>' +
+            '<div class="wb-rubric-meta">' +
+              '<span id="draft-save-stamp" class="draft-save-stamp">' + initialDraftLabel + "</span>" +
+              '<div id="grade-msg" class="status-msg"></div>' +
+            "</div>" +
           "</div>" +
         "</form>" +
       "</div>";
@@ -3286,6 +3463,11 @@ CORE_JS = """
         const dlg = ensureLightbox();
         document.getElementById("eval-lightbox-title").textContent = btn.getAttribute("data-zoom-label") || "";
         const img = document.getElementById("eval-lightbox-img");
+        img.classList.remove("is-zoomed", "is-high-contrast", "is-inverted");
+        ["eval-lightbox-zoom", "eval-lightbox-contrast", "eval-lightbox-invert"].forEach(function (tid) {
+          const tb = document.getElementById(tid);
+          if (tb) tb.setAttribute("aria-pressed", "false");
+        });
         img.src = btn.getAttribute("data-zoom-src") || "";
         img.alt = btn.getAttribute("data-zoom-label") || "";
         if (typeof dlg.showModal === "function") dlg.showModal();
@@ -3304,15 +3486,21 @@ CORE_JS = """
     if (nextBtn) nextBtn.addEventListener("click", function () { currentIdx++; renderCurrentCase(); });
 
     const formEl = document.getElementById("case-grade-form");
+    function persistDraftAndStamp() {
+      applyConditionalRules(STATE.rubric, c);
+      lsSet("draft:" + c.case_id, JSON.stringify(collectFormResponses(STATE.rubric, c)));
+      const stampEl = document.getElementById("draft-save-stamp");
+      if (stampEl) {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const ss = String(now.getSeconds()).padStart(2, "0");
+        stampEl.textContent = "本地草稿已保存 " + hh + ":" + mm + ":" + ss;
+      }
+    }
     applyConditionalRules(STATE.rubric, c);
-    formEl.addEventListener("change", function () {
-      applyConditionalRules(STATE.rubric, c);
-      lsSet("draft:" + c.case_id, JSON.stringify(collectFormResponses(STATE.rubric, c)));
-    });
-    formEl.addEventListener("input", function () {
-      applyConditionalRules(STATE.rubric, c);
-      lsSet("draft:" + c.case_id, JSON.stringify(collectFormResponses(STATE.rubric, c)));
-    });
+    formEl.addEventListener("change", persistDraftAndStamp);
+    formEl.addEventListener("input", persistDraftAndStamp);
     formEl.addEventListener("submit", async function (ev) {
       ev.preventDefault();
       const msgEl = document.getElementById("grade-msg");
@@ -3361,6 +3549,7 @@ CORE_JS = """
         '<div class="kb-row"><span>为当前未答量表 / 单选打分</span><span><span class="kbd">1</span> – <span class="kbd">9</span></span></div>' +
         '<div class="kb-row"><span>保存并跳到下一未评病例</span><span><span class="kbd">Ctrl/⌘</span> + <span class="kbd">Enter</span></span></div>' +
         '<div class="kb-row"><span>切换上一例 / 下一例</span><span><span class="kbd">Alt</span> + <span class="kbd">←</span> / <span class="kbd">→</span></span></div>' +
+        '<div class="kb-row"><span>切换沉浸盲评模式</span><span><span class="kbd">F</span></span></div>' +
         '<div class="kb-row"><span>打开 / 关闭此帮助窗口</span><span><span class="kbd">?</span></span></div>' +
       "</div>" +
       '<button type="button" id="eval-kb-close" class="btn btn--sm btn--cta" style="width:100%">知道了</button>';
@@ -3375,6 +3564,26 @@ CORE_JS = """
       });
     }
     return dlg;
+  }
+
+  const wbPageEl = document.querySelector(".eval-page--workbench");
+  const focusModeBtn = document.getElementById("focus-mode-btn");
+  function setFocusMode(active) {
+    if (!wbPageEl) return;
+    if (active) wbPageEl.setAttribute("data-focus-mode", "1");
+    else wbPageEl.removeAttribute("data-focus-mode");
+    if (focusModeBtn) {
+      focusModeBtn.setAttribute("aria-pressed", active ? "true" : "false");
+      focusModeBtn.textContent = active ? "退出沉浸" : "沉浸盲评";
+    }
+    if (active) lsSet("focus_mode", "1");
+    else lsDel("focus_mode");
+  }
+  if (focusModeBtn && wbPageEl) {
+    if (lsGet("focus_mode") === "1") setFocusMode(true);
+    focusModeBtn.addEventListener("click", function () {
+      setFocusMode(wbPageEl.getAttribute("data-focus-mode") !== "1");
+    });
   }
 
   const helpBtn = document.getElementById("shortcut-help-btn");
@@ -3437,6 +3646,12 @@ CORE_JS = """
       const dlg = ensureShortcutDialog();
       if (dlg.open) dlg.close();
       else if (typeof dlg.showModal === "function") dlg.showModal();
+      return;
+    }
+
+    if ((ev.key === "f" || ev.key === "F") && !ev.metaKey && !ev.ctrlKey && !ev.altKey && focusModeBtn && wbPageEl) {
+      ev.preventDefault();
+      setFocusMode(wbPageEl.getAttribute("data-focus-mode") !== "1");
       return;
     }
 
@@ -3656,7 +3871,9 @@ def _render_workbench_topbar(
         f"{meta_html}"
         "</div>"
         f'<div class="eval-wb-actions">{actions_html}{_render_theme_toggle_button()}</div>'
-        "</div></header>"
+        "</div>"
+        '<div class="wb-hairline-progress" aria-hidden="true"><div id="wb-hairline-fill" class="wb-hairline-progress__fill"></div></div>'
+        "</header>"
     )
 
 
@@ -3920,6 +4137,7 @@ def render_project_workspace(
         boot_obj["initial_case_id"] = initial_case_id
     boot_json = json.dumps(boot_obj, ensure_ascii=False)
     actions_html = (
+        '<button id="focus-mode-btn" type="button" class="btn btn--sm btn--outline" title="沉浸盲评模式 (F)" aria-pressed="false">沉浸盲评</button>'
         '<button id="shortcut-help-btn" type="button" class="btn btn--sm btn--outline" title="快捷键帮助 (?)" aria-label="快捷键帮助">?</button>'
         '<button id="logout-btn" type="button" class="btn btn--sm btn--outline">退出登录</button>'
     )
@@ -3969,12 +4187,17 @@ def _render_analytics_card(summary: dict[str, Any] | None) -> str:
         )
         if qtype == "likert":
             rows_html = []
-            for aid, st in (qs.get("by_arm") or {}).items():
-                if not st.get("n"):
-                    continue
+            arm_items = [(aid, st) for aid, st in (qs.get("by_arm") or {}).items() if st.get("n")]
+            scale_max = max([float(st.get("max") or 5.0) for _, st in arm_items] + [5.0])
+            for aid, st in arm_items:
+                bar_pct = max(0, min(100, round((float(st["mean"]) / scale_max) * 100)))
+                mean_cell = (
+                    f'<div class="analytics-metric-cell"><span>{st["mean"]:.2f} ± {st["std"]:.2f}</span>'
+                    f'<span class="analytics-bar-wrap" aria-hidden="true"><span class="analytics-bar-fill" style="width:{bar_pct}%"></span></span></div>'
+                )
                 rows_html.append(
                     f"<tr><td><code>{html.escape(aid)}</code></td><td>{st['n']}</td>"
-                    f"<td>{st['mean']:.2f} ± {st['std']:.2f}</td>"
+                    f"<td>{mean_cell}</td>"
                     f"<td>{st['median']:.2f} ({st['q1']:.2f}–{st['q3']:.2f})</td>"
                     f"<td>{st['min']:.0f}–{st['max']:.0f}</td></tr>"
                 )
@@ -3985,10 +4208,17 @@ def _render_analytics_card(summary: dict[str, Any] | None) -> str:
         elif qtype == "pairwise":
             rows_html = []
             for aid, st in (qs.get("by_arm") or {}).items():
-                wr = f"{st['win_rate'] * 100:.1f}%" if st.get("win_rate") is not None else "N/A"
+                if st.get("win_rate") is not None:
+                    wr_pct = max(0, min(100, round(float(st["win_rate"]) * 100)))
+                    wr_cell = (
+                        f'<div class="analytics-metric-cell"><span>{st["win_rate"] * 100:.1f}%</span>'
+                        f'<span class="analytics-bar-wrap" aria-hidden="true"><span class="analytics-bar-fill" style="width:{wr_pct}%"></span></span></div>'
+                    )
+                else:
+                    wr_cell = "N/A"
                 rows_html.append(
                     f"<tr><td><code>{html.escape(aid)}</code></td><td>{st['appearances']}</td>"
-                    f"<td>{st['wins']}</td><td>{st['ties']}</td><td>{st['losses']}</td><td>{wr}</td></tr>"
+                    f"<td>{st['wins']}</td><td>{st['ties']}</td><td>{st['losses']}</td><td>{wr_cell}</td></tr>"
                 )
             dim_blocks.append(
                 '<div class="table-wrap"><table><thead><tr><th>方案</th><th>出场</th><th>胜</th><th>平</th><th>负</th><th>胜率</th></tr></thead>'
@@ -3997,9 +4227,16 @@ def _render_analytics_card(summary: dict[str, Any] | None) -> str:
         elif qtype == "ranking":
             rows_html = []
             for aid, st in (qs.get("by_arm") or {}).items():
-                fpr = f"{st['first_place_rate'] * 100:.1f}%" if st.get("first_place_rate") is not None else "N/A"
+                if st.get("first_place_rate") is not None:
+                    fpr_pct = max(0, min(100, round(float(st["first_place_rate"]) * 100)))
+                    fpr_cell = (
+                        f'<div class="analytics-metric-cell"><span>{st["first_place_rate"] * 100:.1f}%</span>'
+                        f'<span class="analytics-bar-wrap" aria-hidden="true"><span class="analytics-bar-fill" style="width:{fpr_pct}%"></span></span></div>'
+                    )
+                else:
+                    fpr_cell = "N/A"
                 rows_html.append(
-                    f"<tr><td><code>{html.escape(aid)}</code></td><td>{st['n']}</td><td>{st['mean_rank']}</td><td>{fpr}</td></tr>"
+                    f"<tr><td><code>{html.escape(aid)}</code></td><td>{st['n']}</td><td>{st['mean_rank']}</td><td>{fpr_cell}</td></tr>"
                 )
             dim_blocks.append(
                 '<div class="table-wrap"><table><thead><tr><th>方案</th><th>n</th><th>平均名次</th><th>第一名比例</th></tr></thead>'

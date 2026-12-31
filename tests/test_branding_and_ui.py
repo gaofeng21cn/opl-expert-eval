@@ -248,3 +248,17 @@ def test_multi_project_grid_and_admin_import_shell(tmp_path: pathlib.Path) -> No
         assert "eval-theme-toggle" in imp.text
         assert "已导入 1 位专家" in imp.text
         assert "/_core/static/theme-boot.js" in imp.text
+
+        css_res = client.get("/_core/static/eval.css")
+        assert css_res.status_code == 200
+        assert "grid-template-rows: subgrid" in css_res.text
+        assert ".wb-hairline-progress" in css_res.text
+        assert ".analytics-bar-fill" in css_res.text
+
+        js_res = client.get("/_core/static/eval.js")
+        assert js_res.status_code == 200
+        assert "eval-lightbox-zoom" in js_res.text
+        assert "eval-lightbox-contrast" in js_res.text
+        assert "eval-lightbox-invert" in js_res.text
+        assert "draft-save-stamp" in js_res.text
+        assert "focus-mode-btn" in js_res.text
