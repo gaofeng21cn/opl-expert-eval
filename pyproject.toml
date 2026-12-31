@@ -33,5 +33,6 @@ opl_eval_core = "opl-eval-core"
 opl_eval_agent = "opl-eval-agent"
 
 [tool.pytest.ini_options]
+norecursedirs = [".*", ".local", ".worktrees", "dist", "build", "node_modules", ".venv*"]
 testpaths = ["tests"]
 addopts = "-q"
