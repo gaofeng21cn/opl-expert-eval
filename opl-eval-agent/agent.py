@@ -740,7 +740,7 @@ class EvalAgentEngine:
                         "state": "ROLLED_BACK" if rollback_ok else "FAILED_NO_FALLBACK",
                         "failed_image": image,
                         "active_image": rollback_target if rollback_ok else None,
-                        "last_healthy_image": rollback_target if rollback_ok else None,
+                        "last_healthy_image": rollback_target,
                         "failure_reason": reason,
                         "updated_at": utc_iso(),
                     },
