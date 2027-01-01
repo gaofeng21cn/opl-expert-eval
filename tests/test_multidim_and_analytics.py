@@ -341,6 +341,8 @@ questions:
         raters_info = imp.json()["raters"]
         client.post("/sub-eval/auth/login", json={"short_code": raters_info[0]["short_code"]})
         st_r1 = client.get("/sub-eval/api/state").json()
+        assert "assignment" not in st_r1["rubric"]
+        assert "sentinel_case_ids" not in json.dumps(st_r1["rubric"])
         r1_cases = [c["case_id"] for c in st_r1["cases"]]
         assert "CASE_0001" in r1_cases
         assert len(r1_cases) < 6
@@ -350,14 +352,78 @@ questions:
         assert client.post(f"/sub-eval/api/cases/{unassigned}/open").status_code == 404
 
         # Adding R05 must NOT mutate R01's existing assigned cases
-        client.post(
+        imp_r05 = client.post(
             "/sub-eval/admin/api/raters/import",
             headers=adm_hdr,
             json={"csv_text": "rater_anon_id,display_name,affiliation,group,email\nR05,E,H,junior,e@example.org\n"},
         )
         st_r1_after = client.get("/sub-eval/api/state").json()
+        assert "assignment" not in st_r1_after["rubric"]
         assert [c["case_id"] for c in st_r1_after["cases"]] == r1_cases
+        # Verify cached rubric was not mutated: R05 still receives sentinel CASE_0001
+        r05_code = imp_r05.json()["raters"][0]["short_code"]
+        client.post("/sub-eval/auth/logout")
+        assert client.post("/sub-eval/auth/login", json={"short_code": r05_code}).status_code == 200
+        st_r5 = client.get("/sub-eval/api/state").json()
+        assert "assignment" not in st_r5["rubric"]
+        assert "CASE_0001" in [c["case_id"] for c in st_r5["cases"]]
     app.state.db_pool.close_all()
+
+
+def test_pairwise_multi_arm_tie_weight_normalized() -> None:
+    rubric = parse_and_validate_rubric(
+        """
+title: "多臂 Pairwise 归一化"
+rubric_version: "v1.0"
+questions:
+  - { id: pref, type: pairwise, prompt: "更优方案", allow_tie: true }
+"""
+    )
+    recs_k2 = [
+        {
+            "case_id": "C1",
+            "rater_anon_id": "R1",
+            "arm_order": ["a", "b"],
+            "responses": {"pref": "tie"},
+            "duration_ms": 5000,
+        },
+    ]
+    pw_k2 = compute_project_analytics(rubric, None, recs_k2)["question_summaries"][0]["by_arm"]
+    assert pw_k2["a"]["win_rate"] == 0.5
+    assert pw_k2["b"]["win_rate"] == 0.5
+    assert round(sum(v["win_rate"] for v in pw_k2.values()), 4) == 1.0
+
+    recs_k3 = [
+        {
+            "case_id": "C1",
+            "rater_anon_id": "R1",
+            "arm_order": ["a", "b", "c"],
+            "responses": {"pref": "tie"},
+            "duration_ms": 5000,
+        },
+    ]
+    pw_k3 = compute_project_analytics(rubric, None, recs_k3)["question_summaries"][0]["by_arm"]
+    assert all(pw_k3[k]["win_rate"] == round(1.0 / 3.0, 4) for k in ("a", "b", "c"))
+    assert abs(sum(v["win_rate"] for v in pw_k3.values()) - 1.0) < 1e-3
+
+    recs_k3_mixed = [
+        {
+            "case_id": "C1",
+            "rater_anon_id": "R1",
+            "arm_order": ["a", "b", "c"],
+            "responses": {"pref": "tie"},
+            "duration_ms": 5000,
+        },
+        {
+            "case_id": "C2",
+            "rater_anon_id": "R1",
+            "arm_order": ["a", "b", "c"],
+            "responses": {"pref": "a"},
+            "duration_ms": 5000,
+        },
+    ]
+    pw_k3_mix = compute_project_analytics(rubric, None, recs_k3_mixed)["question_summaries"][0]["by_arm"]
+    assert abs(sum(v["win_rate"] for v in pw_k3_mix.values()) - 1.0) < 1e-3
 
 
 def test_krippendorff_alpha_analytics_qc_and_cli(tmp_path: pathlib.Path) -> None:

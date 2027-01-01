@@ -411,6 +411,36 @@ def test_single_flight_409_and_bad_digest_auto_rollback_and_ignore_overrides(
     assert rt.active_image["demo-app"] == v3_good
 
 
+def test_rollback_failure_preserves_last_healthy_image(
+    agent_fixture: tuple[EvalAgentEngine, FakeDockerRuntime, dict[str, Any]],
+) -> None:
+    engine, rt, ctx = agent_fixture
+    tok_app = ctx["tok_app"]
+    v1_good = "ghcr.io/example-org/eval-demo-app@sha256:" + ("1" * 64)
+    v2_bad = "ghcr.io/example-org/eval-demo-app@sha256:" + ("2" * 64)
+
+    b_v1 = json.dumps({"image": v1_good}).encode("utf-8")
+    hdrs_v1 = _signed_headers(tok_app, "demo-app", "POST", "/_ops/apps/demo-app/deploy", b_v1)
+    code1, _ = engine.dispatch(method="POST", full_path="/_ops/apps/demo-app/deploy", headers=hdrs_v1, body=b_v1)
+    assert code1 == 200
+
+    # Simulate candidate healthcheck failure AND rollback transient failure
+    rt.bad_images.add(v2_bad)
+    rt.bad_images.add(v1_good)
+    b_v2 = json.dumps({"image": v2_bad}).encode("utf-8")
+    hdrs_v2 = _signed_headers(tok_app, "demo-app", "POST", "/_ops/apps/demo-app/deploy", b_v2)
+    code2, res2 = engine.dispatch(method="POST", full_path="/_ops/apps/demo-app/deploy", headers=hdrs_v2, body=b_v2)
+    assert code2 == 502
+    assert res2["rolled_back"] is False
+    assert res2["restored_image"] is None
+
+    state_file = ctx["state_root"] / "apps" / "demo-app" / "state.json"
+    st = json.loads(state_file.read_text(encoding="utf-8"))
+    assert st["state"] == "FAILED_NO_FALLBACK"
+    assert st["active_image"] is None
+    assert st["last_healthy_image"] == v1_good
+
+
 def test_core_sync_protects_scored_cases_and_archive_verifies_before_stop(
     agent_fixture: tuple[EvalAgentEngine, FakeDockerRuntime, dict[str, Any]],
 ) -> None:

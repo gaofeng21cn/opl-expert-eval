@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import csv
 import hmac
 import html
@@ -499,11 +500,13 @@ def create_app(
                 case_view["reference_html"] = render_safe_markdown(c["reference_md"])
             cases_view.append(case_view)
 
+        rater_rubric = copy.deepcopy(rubric)
+        rater_rubric.pop("assignment", None)
         return {
             "ok": True,
             "slug": slug,
             "rater": session,
-            "rubric": rubric,
+            "rubric": rater_rubric,
             "cases": cases_view,
         }
 

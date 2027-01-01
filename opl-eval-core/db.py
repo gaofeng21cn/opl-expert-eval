@@ -284,6 +284,10 @@ class ProjectDB:
                             item["rater_anon_id"],
                         ),
                     )
+                    conn.execute(
+                        "DELETE FROM sessions WHERE rater_anon_id = ?",
+                        (item["rater_anon_id"],),
+                    )
                     issued.append(
                         {
                             "rater_anon_id": item["rater_anon_id"],

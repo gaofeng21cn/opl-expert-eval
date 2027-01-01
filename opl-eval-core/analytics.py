@@ -340,6 +340,7 @@ def compute_project_analytics(
             tally: dict[str, dict[str, int]] = {
                 aid: {"wins": 0, "losses": 0, "ties": 0, "appearances": 0} for aid in all_arms
             }
+            tie_credit: dict[str, float] = defaultdict(float)
             unit_pw: dict[str, dict[str, str]] = defaultdict(dict)
             for rec in l2_records:
                 cid = str(rec["case_id"])
@@ -354,8 +355,10 @@ def compute_project_analytics(
                     tally.setdefault(aid, {"wins": 0, "losses": 0, "ties": 0, "appearances": 0})
                     tally[aid]["appearances"] += 1
                 if sval == "tie":
+                    weight = (1.0 / len(arm_order)) if arm_order else 0.0
                     for aid in arm_order:
                         tally[aid]["ties"] += 1
+                        tie_credit[aid] += weight
                 else:
                     tally.setdefault(sval, {"wins": 0, "losses": 0, "ties": 0, "appearances": 0})
                     tally[sval]["wins"] += 1
@@ -364,7 +367,7 @@ def compute_project_analytics(
                             tally[aid]["losses"] += 1
             for aid, row in tally.items():
                 app_n = row["appearances"]
-                row["win_rate"] = round((row["wins"] + 0.5 * row["ties"]) / app_n, 4) if app_n > 0 else None  # type: ignore[assignment]
+                row["win_rate"] = round((row["wins"] + tie_credit.get(aid, 0.0)) / app_n, 4) if app_n > 0 else None  # type: ignore[assignment]
             question_summaries.append(
                 {
                     "id": qid,

@@ -395,3 +395,68 @@ def test_10_concurrent_sqlite_wal_writers_persistence_and_l2_export(eval_env: di
             assert rec["duration_ms"] > 0
             assert rec["responses"]["preference"] in ("arm_a", "arm_b")
     app2.state.db_pool.close_all()
+
+
+def test_rotate_existing_tokens_revokes_old_sessions(eval_env: dict[str, pathlib.Path]) -> None:
+    app = create_app(
+        registry_path=eval_env["registry"],
+        data_root=eval_env["data"],
+        admin_tokens_dir=eval_env["admin_tokens"],
+        cookie_secure=False,
+    )
+    adm_hdr = {"Authorization": "Bearer adm-secret-proj-alpha"}
+    with TestClient(app) as client:
+        imp = client.post(
+            "/proj-alpha/admin/api/raters/import",
+            headers=adm_hdr,
+            json={
+                "csv_text": (
+                    "rater_anon_id,display_name,affiliation,group,email\n"
+                    "R01,Dr.A,Hospital,senior,a@example.org\n"
+                    "R02,Dr.B,Hospital,senior,b@example.org\n"
+                )
+            },
+        )
+        assert imp.status_code == 200
+        raters = {r["rater_anon_id"]: r for r in imp.json()["raters"]}
+
+        r1_ml = client.get(f"/proj-alpha/?t={raters['R01']['magic_token']}", follow_redirects=False)
+        assert r1_ml.status_code == 303
+        sid_r1 = r1_ml.headers["set-cookie"].split(";", 1)[0].split("=", 1)[1]
+
+        r2_ml = client.get(f"/proj-alpha/?t={raters['R02']['magic_token']}", follow_redirects=False)
+        assert r2_ml.status_code == 303
+        sid_r2 = r2_ml.headers["set-cookie"].split(";", 1)[0].split("=", 1)[1]
+
+        # Non-rotating update preserves existing session
+        upd_keep = client.post(
+            "/proj-alpha/admin/api/raters/import",
+            headers=adm_hdr,
+            json={
+                "rotate": False,
+                "csv_text": "rater_anon_id,display_name,affiliation,group,email\nR01,Dr.A2,Hospital,senior,a2@example.org\n",
+            },
+        )
+        assert upd_keep.status_code == 200
+        assert client.get("/proj-alpha/api/state", headers={"Cookie": f"eval_proj-alpha_sid={sid_r1}"}).status_code == 200
+
+        # Rotating R01 revokes R01's old session immediately while leaving R02's intact
+        upd_rot = client.post(
+            "/proj-alpha/admin/api/raters/import",
+            headers=adm_hdr,
+            json={
+                "rotate": True,
+                "csv_text": "rater_anon_id,display_name,affiliation,group,email\nR01,Dr.A2,Hospital,senior,a2@example.org\n",
+            },
+        )
+        assert upd_rot.status_code == 200
+        new_tok = upd_rot.json()["raters"][0]["magic_token"]
+        assert client.get("/proj-alpha/api/state", headers={"Cookie": f"eval_proj-alpha_sid={sid_r1}"}).status_code == 401
+        assert client.get("/proj-alpha/api/state", headers={"Cookie": f"eval_proj-alpha_sid={sid_r2}"}).status_code == 200
+
+        # New token establishes a fresh valid session
+        r1_new = client.get(f"/proj-alpha/?t={new_tok}", follow_redirects=False)
+        assert r1_new.status_code == 303
+        sid_r1_new = r1_new.headers["set-cookie"].split(";", 1)[0].split("=", 1)[1]
+        assert client.get("/proj-alpha/api/state", headers={"Cookie": f"eval_proj-alpha_sid={sid_r1_new}"}).status_code == 200
+    app.state.db_pool.close_all()
