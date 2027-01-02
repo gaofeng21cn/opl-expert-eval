@@ -35,6 +35,23 @@ LOOPBACK_HOST = "127.0.0.1"
 HTTP_SCHEME = "http"
 
 _BBR_BW_RE = re.compile(r"bbr:\([^)]*bw:(\d+(?:\.\d+)?)([KMG]?bps)")
+_SIZE_UNITS: tuple[tuple[str, float], ...] = (
+    ("GiB", 1024.0),
+    ("MiB", 1.0),
+    ("KiB", 1.0 / 1024.0),
+    ("GB", 1000.0**3 / (1024.0**2)),
+    ("MB", 1000.0**2 / (1024.0**2)),
+    ("kB", 1000.0 / (1024.0**2)),
+    ("KB", 1000.0 / (1024.0**2)),
+    ("B", 1.0 / (1024.0**2)),
+)
+
+
+def _read_text_optional(path: pathlib.Path) -> str | None:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return None
 
 
 def utc_now() -> dt.datetime:
@@ -89,17 +106,7 @@ def run_bounded(argv: list[str], timeout_sec: float) -> tuple[int, str, str]:
 
 def parse_size_to_mib(raw: str) -> float:
     text = raw.strip()
-    units = [
-        ("GiB", 1024.0),
-        ("MiB", 1.0),
-        ("KiB", 1.0 / 1024.0),
-        ("GB", 1000.0**3 / (1024.0**2)),
-        ("MB", 1000.0**2 / (1024.0**2)),
-        ("kB", 1000.0 / (1024.0**2)),
-        ("KB", 1000.0 / (1024.0**2)),
-        ("B", 1.0 / (1024.0**2)),
-    ]
-    for suffix, mult in units:
+    for suffix, mult in _SIZE_UNITS:
         if text.endswith(suffix):
             try:
                 return round(float(text[: -len(suffix)].strip()) * mult, 2)
@@ -149,9 +156,10 @@ def parse_swaps(text: str) -> dict[str, float]:
 
 
 def parse_psi_avg300(path: pathlib.Path) -> float:
-    if not path.is_file():
+    text = _read_text_optional(path)
+    if text is None:
         return 0.0
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in text.splitlines():
         if line.startswith("some "):
             for tok in line.split():
                 if tok.startswith("avg300="):
@@ -163,21 +171,22 @@ def parse_psi_avg300(path: pathlib.Path) -> float:
 
 
 def detect_iface() -> str:
-    try:
-        for line in pathlib.Path("/proc/net/route").read_text(encoding="utf-8").splitlines()[1:]:
-            cols = line.split()
-            if len(cols) >= 4 and cols[1] == "00000000":
-                return cols[0].strip() or "eth0"
-    except Exception:
-        pass
+    text = _read_text_optional(pathlib.Path("/proc/net/route"))
+    if text is None:
+        return "eth0"
+    for line in text.splitlines()[1:]:
+        cols = line.split()
+        if len(cols) >= 4 and cols[1] == "00000000":
+            return cols[0].strip() or "eth0"
     return "eth0"
 
 
 def collect_network(state_path: pathlib.Path) -> dict[str, Any]:
     iface = detect_iface()
     rx_b, tx_b = 0, 0
-    if pathlib.Path("/proc/net/dev").is_file():
-        for line in pathlib.Path("/proc/net/dev").read_text(encoding="utf-8").splitlines():
+    dev_text = _read_text_optional(pathlib.Path("/proc/net/dev"))
+    if dev_text is not None:
+        for line in dev_text.splitlines():
             if ":" in line:
                 name, rest = line.split(":", 1)
                 if name.strip() == iface:
@@ -186,9 +195,10 @@ def collect_network(state_path: pathlib.Path) -> dict[str, Any]:
                         rx_b, tx_b = int(cols[0]), int(cols[8])
 
     out_segs, ret_segs, estab = 0, 0, 0
-    if pathlib.Path("/proc/net/snmp").is_file():
+    snmp_text = _read_text_optional(pathlib.Path("/proc/net/snmp"))
+    if snmp_text is not None:
         hdr: list[str] | None = None
-        for line in pathlib.Path("/proc/net/snmp").read_text(encoding="utf-8").splitlines():
+        for line in snmp_text.splitlines():
             if line.startswith("Tcp:"):
                 cols = line.split()
                 if hdr is None:
@@ -228,9 +238,10 @@ def collect_network(state_path: pathlib.Path) -> dict[str, Any]:
 
     now_ts = time.time()
     prev: dict[str, Any] = {}
-    if state_path.is_file():
+    prev_text = _read_text_optional(state_path)
+    if prev_text is not None:
         try:
-            prev = json.loads(state_path.read_text(encoding="utf-8"))
+            prev = json.loads(prev_text)
         except Exception:
             prev = {}
 
@@ -282,14 +293,41 @@ def collect_network(state_path: pathlib.Path) -> dict[str, Any]:
 
 def collect_containers() -> dict[str, dict[str, Any]]:
     containers: dict[str, dict[str, Any]] = {}
-    rc, names_raw, _ = run_bounded(["docker", "ps", "-a", "--format", "{{.Names}}"], 5.0)
+    rc, ps_raw, _ = run_bounded(["docker", "ps", "-a", "--format", "{{.Names}}\t{{.State}}"], 5.0)
     if rc != 0:
         return containers
-    names = [n.strip() for n in names_raw.splitlines() if n.strip()]
+    names: list[str] = []
+    has_running = False
+    for line in ps_raw.splitlines():
+        row = line.strip()
+        if not row:
+            continue
+        if "\t" in row:
+            cname, cstate = row.split("\t", 1)
+            cname = cname.strip()
+            if cstate.strip().lower() in {"running", "restarting"}:
+                has_running = True
+        else:
+            cname = row
+            has_running = True
+        if cname:
+            names.append(cname)
     if not names:
         return containers
 
-    rc_i, insp_raw, _ = run_bounded(["docker", "inspect", *names], 6.0)
+    # Run docker inspect and docker stats concurrently; skip stats when no container is running.
+    if has_running:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            insp_fut = pool.submit(run_bounded, ["docker", "inspect", *names], 6.0)
+            stats_fut = pool.submit(
+                run_bounded, ["docker", "stats", "--no-stream", "--format", "{{json .}}"], 8.0
+            )
+            rc_i, insp_raw, _ = insp_fut.result()
+            rc_s, stats_raw, _ = stats_fut.result()
+    else:
+        rc_i, insp_raw, _ = run_bounded(["docker", "inspect", *names], 6.0)
+        rc_s, stats_raw = 1, ""
+
     if rc_i == 0:
         try:
             for item in json.loads(insp_raw):
@@ -308,7 +346,6 @@ def collect_containers() -> dict[str, dict[str, Any]]:
         except Exception:
             pass
 
-    rc_s, stats_raw, _ = run_bounded(["docker", "stats", "--no-stream", "--format", "{{json .}}"], 8.0)
     if rc_s == 0:
         for ln in stats_raw.splitlines():
             if not ln.strip():
@@ -418,14 +455,16 @@ def build_snapshot(
     now = utc_now()
     ts = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     load1, load5, load15 = os.getloadavg()
+    meminfo_text = _read_text_optional(pathlib.Path("/proc/meminfo"))
     mem = (
-        parse_meminfo(pathlib.Path("/proc/meminfo").read_text(encoding="utf-8"))
-        if pathlib.Path("/proc/meminfo").is_file()
+        parse_meminfo(meminfo_text)
+        if meminfo_text is not None
         else {"memTotalMib": 2048.0, "memAvailableMib": 1500.0, "memUsedMib": 548.0}
     )
+    swaps_text = _read_text_optional(pathlib.Path("/proc/swaps"))
     swaps = (
-        parse_swaps(pathlib.Path("/proc/swaps").read_text(encoding="utf-8"))
-        if pathlib.Path("/proc/swaps").is_file()
+        parse_swaps(swaps_text)
+        if swaps_text is not None
         else {"zramUsedMib": 0.0, "diskSwapUsedMib": 0.0}
     )
     psi_mem = parse_psi_avg300(pathlib.Path("/proc/pressure/memory"))
@@ -436,14 +475,17 @@ def build_snapshot(
     used_pct = round(((tot_b - free_b) / tot_b) * 100.0, 1) if tot_b > 0 else 0.0
     disk_free_gib = round(free_b / (1024.0**3), 2)
 
-    net = collect_network(state_root / "health" / "net-state.json")
-    containers = collect_containers()
-
     targets = build_probe_targets(registry_path)
     eff_probe = probe_runner if probe_runner is not None else probe_http
     probes: dict[str, dict[str, Any]] = {}
     with ThreadPoolExecutor(max_workers=6) as pool:
-        for name, res in pool.map(lambda item: eff_probe(item[0], item[1]), targets):
+        net_fut = pool.submit(collect_network, state_root / "health" / "net-state.json")
+        containers_fut = pool.submit(collect_containers)
+        probe_futs = [pool.submit(eff_probe, name, url) for name, url in targets]
+        net = net_fut.result()
+        containers = containers_fut.result()
+        for fut in probe_futs:
+            name, res = fut.result()
             probes[name] = res
 
     backup_info, alerts = check_backup_freshness(state_root, now)

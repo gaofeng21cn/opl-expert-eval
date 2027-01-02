@@ -164,3 +164,52 @@ def test_telemetry_payload_and_backup_staleness_alerts(tmp_path: pathlib.Path) -
     )
     assert "backup:stale_36h" in snap_stale["alerts"]
     assert snap_stale["verdict"] == "ALERT"
+
+
+def test_collect_containers_skips_stats_when_stopped_and_collects_when_running(monkeypatch) -> None:
+    calls: list[list[str]] = []
+
+    def fake_stopped(argv: list[str], timeout_sec: float) -> tuple[int, str, str]:
+        calls.append(argv)
+        if argv[:2] == ["docker", "ps"]:
+            return 0, "stopped-box\texited\n", ""
+        if argv[:2] == ["docker", "inspect"]:
+            return (
+                0,
+                json.dumps([{"Name": "/stopped-box", "State": {"Running": False}, "RestartCount": 1}]),
+                "",
+            )
+        raise AssertionError(f"unexpected call: {argv}")
+
+    monkeypatch.setattr(tel_mod, "run_bounded", fake_stopped)
+    stopped = tel_mod.collect_containers()
+    assert stopped["stopped-box"]["running"] is False
+    assert stopped["stopped-box"]["restarts"] == 1
+    assert not any(c[:2] == ["docker", "stats"] for c in calls)
+
+    calls.clear()
+
+    def fake_running(argv: list[str], timeout_sec: float) -> tuple[int, str, str]:
+        calls.append(argv)
+        if argv[:2] == ["docker", "ps"]:
+            return 0, "web\trunning\n", ""
+        if argv[:2] == ["docker", "inspect"]:
+            return (
+                0,
+                json.dumps(
+                    [{"Name": "/web", "State": {"Running": True, "Health": {"Status": "healthy"}}, "RestartCount": 0}]
+                ),
+                "",
+            )
+        if argv[:2] == ["docker", "stats"]:
+            return 0, json.dumps({"Name": "web", "MemUsage": "128MiB / 512MiB", "CPUPerc": "2.5%"}), ""
+        raise AssertionError(f"unexpected call: {argv}")
+
+    monkeypatch.setattr(tel_mod, "run_bounded", fake_running)
+    running = tel_mod.collect_containers()
+    assert running["web"]["running"] is True
+    assert running["web"]["health"] == "healthy"
+    assert running["web"]["memMib"] == 128.0
+    assert running["web"]["memLimitMib"] == 512.0
+    assert running["web"]["cpuPct"] == 2.5
+    assert any(c[:2] == ["docker", "stats"] for c in calls)
