@@ -254,11 +254,32 @@ def test_multi_project_grid_and_admin_import_shell(tmp_path: pathlib.Path) -> No
         assert "grid-template-rows: subgrid" in css_res.text
         assert ".wb-hairline-progress" in css_res.text
         assert ".analytics-bar-fill" in css_res.text
+        assert "light-dark(" in css_res.text
+        css_etag = css_res.headers.get("etag")
+        assert css_etag and css_res.headers.get("cache-control") == "public, max-age=300"
+        assert client.get("/_core/static/eval.css", headers={"If-None-Match": css_etag}).status_code == 304
+        assert client.get("/_core/static/eval.css", headers={"If-None-Match": f"W/{css_etag}"}).status_code == 304
+
+        boot_res = client.get("/_core/static/theme-boot.js")
+        assert boot_res.status_code == 200 and boot_res.headers.get("cache-control") == "no-cache"
+        assert client.get("/_core/static/theme-boot.js", headers={"If-None-Match": boot_res.headers["etag"]}).status_code == 304
+
+        brand_icon = client.get("/_core/brand/icon-light.webp")
+        assert brand_icon.status_code == 200 and brand_icon.headers.get("cache-control") == "public, max-age=3600"
+        assert client.get("/_core/brand/icon-light.webp", headers={"If-None-Match": brand_icon.headers["etag"]}).status_code == 304
 
         js_res = client.get("/_core/static/eval.js")
         assert js_res.status_code == 200
+        assert js_res.headers.get("etag")
+        assert client.get("/_core/static/eval.js", headers={"If-None-Match": js_res.headers["etag"]}).status_code == 304
         assert "eval-lightbox-zoom" in js_res.text
         assert "eval-lightbox-contrast" in js_res.text
         assert "eval-lightbox-invert" in js_res.text
         assert "draft-save-stamp" in js_res.text
         assert "focus-mode-btn" in js_res.text
+
+        pragmas = app.state.db_pool.get("proj-one").verify_pragmas()
+        assert pragmas["journal_mode"] == "wal"
+        assert pragmas["synchronous"] == 1
+        assert pragmas["busy_timeout"] >= 5000
+        assert pragmas["foreign_keys"] == 1

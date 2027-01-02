@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import csv
+import hashlib
 import hmac
 import html
 import io
@@ -70,6 +71,35 @@ class CoreConfigCache:
                 self._entries.clear()
             self._entries[key] = (sig[0], sig[1], parsed)
         return parsed
+
+
+def _etag_matches(if_none_match: str | None, etag: str) -> bool:
+    if not if_none_match:
+        return False
+    for raw in if_none_match.split(","):
+        cand = raw.strip()
+        if cand == "*":
+            return True
+        if cand.startswith("W/"):
+            cand = cand[2:].strip()
+        if cand == etag:
+            return True
+    return False
+
+
+def _cached_static_response(
+    request: Request,
+    content: bytes,
+    *,
+    media_type: str,
+    cache_control: str,
+    etag: str | None = None,
+) -> Response:
+    tag = etag or f'"{hashlib.sha256(content).hexdigest()[:16]}"'
+    headers = {"Cache-Control": cache_control, "ETag": tag}
+    if _etag_matches(request.headers.get("if-none-match"), tag):
+        return Response(status_code=304, headers=headers)
+    return Response(content=content, media_type=media_type, headers=headers)
 
 
 def create_app(
@@ -231,55 +261,78 @@ def create_app(
     async def favicon() -> Response:
         return Response(status_code=204)
 
+    static_assets = {
+        name: (data, f'"{hashlib.sha256(data).hexdigest()[:16]}"')
+        for name, data in (
+            ("eval.css", CORE_CSS.encode("utf-8")),
+            ("eval.js", CORE_JS.encode("utf-8")),
+            ("chrome.js", CHROME_JS.encode("utf-8")),
+        )
+    }
+
     @app.get("/_core/static/eval.css")
-    async def core_css() -> Response:
-        return Response(
-            content=CORE_CSS,
+    async def core_css(request: Request) -> Response:
+        data, tag = static_assets["eval.css"]
+        return _cached_static_response(
+            request,
+            data,
             media_type="text/css; charset=utf-8",
-            headers={"Cache-Control": "public, max-age=300"},
+            cache_control="public, max-age=300",
+            etag=tag,
         )
 
     @app.get("/_core/static/eval.js")
-    async def core_js() -> Response:
-        return Response(
-            content=CORE_JS,
+    async def core_js(request: Request) -> Response:
+        data, tag = static_assets["eval.js"]
+        return _cached_static_response(
+            request,
+            data,
             media_type="application/javascript; charset=utf-8",
-            headers={"Cache-Control": "public, max-age=300"},
+            cache_control="public, max-age=300",
+            etag=tag,
         )
 
     @app.get("/_core/static/theme-boot.js")
-    async def core_theme_boot_js() -> Response:
-        return Response(
-            content=build_theme_boot_js(_load_brand()),
+    async def core_theme_boot_js(request: Request) -> Response:
+        return _cached_static_response(
+            request,
+            build_theme_boot_js(_load_brand()).encode("utf-8"),
             media_type="application/javascript; charset=utf-8",
-            headers={"Cache-Control": "no-cache"},
+            cache_control="no-cache",
         )
 
     @app.get("/_core/static/chrome.js")
-    async def core_chrome_js() -> Response:
-        return Response(
-            content=CHROME_JS,
+    async def core_chrome_js(request: Request) -> Response:
+        data, tag = static_assets["chrome.js"]
+        return _cached_static_response(
+            request,
+            data,
             media_type="application/javascript; charset=utf-8",
-            headers={"Cache-Control": "public, max-age=300"},
+            cache_control="public, max-age=300",
+            etag=tag,
         )
 
     @app.get("/_core/capabilities")
-    async def core_capabilities() -> Response:
-        return JSONResponse(
-            content={"ok": True, **get_capabilities_manifest()},
-            headers={"Cache-Control": "public, max-age=300"},
+    async def core_capabilities(request: Request) -> Response:
+        body = json.dumps({"ok": True, **get_capabilities_manifest()}, ensure_ascii=False).encode("utf-8")
+        return _cached_static_response(
+            request,
+            body,
+            media_type="application/json; charset=utf-8",
+            cache_control="public, max-age=300",
         )
 
     @app.get("/_core/brand/{filename}")
-    async def core_brand_asset(filename: str) -> Response:
+    async def core_brand_asset(filename: str, request: Request) -> Response:
         resolved = resolve_brand_asset(eff_brand_dir, filename)
         if resolved is None:
             raise HTTPException(status_code=404, detail="Brand asset not found")
         asset_path, media_type = resolved
-        return Response(
-            content=asset_path.read_bytes(),
+        return _cached_static_response(
+            request,
+            asset_path.read_bytes(),
             media_type=media_type,
-            headers={"Cache-Control": "public, max-age=3600"},
+            cache_control="public, max-age=3600",
         )
 
     # ========================
